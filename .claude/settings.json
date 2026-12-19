@@ -1,0 +1,22 @@
+{
+  "enabledMcpjsonServers": ["blender"],
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git branch:*)",
+      "mcp__blender__search_api_docs",
+      "mcp__blender__search_manual_docs",
+      "mcp__blender__get_python_api_docs",
+      "mcp__blender__get_objects_summary",
+      "mcp__blender__get_object_detail_summary",
+      "mcp__blender__get_screenshot_of_window_as_image",
+      "mcp__blender__get_screenshot_of_area_as_image"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(git commit:*)"
+    ]
+  }
+}

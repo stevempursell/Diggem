@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "blender": {
+      "type": "stdio",
+      "command": "C:\\Users\\Steve\\.local\\bin\\blender-mcp.exe",
+      "args": []
+    }
+  }
+}

@@ -1,0 +1,24 @@
+# Godot editor cache and imports
+.godot/
+*.tmp
+
+# Godot .NET leftovers, in case C# ever gets added
+.mono/
+data_*/
+mono_crash.*.json
+
+# Exported builds
+build/
+export/
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Claude Code personal settings
+.claude/settings.local.json
