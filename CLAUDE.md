@@ -17,7 +17,12 @@ Steve chose Godot 4 with Zylann's Voxel Tools (godot_voxel) on 2026-12-19, over 
 
 ## Where things stand
 
-The repo holds only this setup. The Godot project (`project.godot`) and the Voxel Tools addon aren't in yet.
+The Godot project exists, with Voxel Tools and Godot AI in `addons/`. The only scene is `scenes/dig_test.tscn` (script `scripts/dig_test.gd`): blocky rolling ground built in code, a flying camera (WASD, Space up, Shift down, mouse to look), left click digs and right click places stone. It runs on this PC's GTX 1060.
+
+Only the Windows and Linux x86_64 Voxel Tools binaries are kept in `addons/zylann.voxel/bin`; add the others from the release zip if we ever build for another platform.
+
+To check the game without the editor, run the console exe headless for errors, or save a screenshot:
+`Godot_v4.7.2-stable_win64_console.exe --path F:\Dev\Diggem -- --shot=C:\path\out.png`
 
 ## This machine
 
@@ -30,7 +35,7 @@ The repo holds only this setup. The Godot project (`project.godot`) and the Voxe
 
 Each one only answers when its app is running.
 
-- **godot** (planned): Godot AI (github.com/hi-godot/godot-ai), an editor addon plus a small Python server run through uv. Install it from Godot's Asset Library tab, enable it under Project Settings > Plugins, then use its dock's Clients & Tools > Configure button to add the Claude Code entry. It needs Godot 4.7 or later. It sends usage stats by default, which can be turned off in its settings. A connected agent can run project code in the editor, so only use it on this project.
+- **godot-ai**: Godot AI 4.6.2 (github.com/hi-godot/godot-ai), in `addons/godot_ai` and enabled in `project.godot`. It is an editor addon plus a small Python server that it starts through uv. The Claude Code entry is added from inside the editor: open the project, then in the Godot AI dock use Clients & Tools > Configure for Claude Code. It writes the entry itself because the launch command is pinned to its version. It needs Godot 4.7 or later, and the editor must be open for the tools to answer. It sends usage stats by default, which can be turned off in its settings. A connected agent can run project code in the editor, so only use it on this project.
 - **blender** (`.mcp.json`): the Blender MCP add-on, through `C:\Users\Steve\.local\bin\blender-mcp.exe`. Blender has to be running with the add-on connected. Use it for modelling props, tools, characters and block meshes, and for test renders.
 - Claude.ai connectors (Notion, Google Drive, Docs, Sheets, Gmail, Calendar and others) follow Steve's account and work here without any project setup.
 - The Unreal MCP is still set up for Steve's account in general but isn't used in this project. Pixel-art tools (PixelLab, OpenPixel, Aseprite) are set up for Gasp only.
