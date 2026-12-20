@@ -57,7 +57,7 @@ Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 
 
 - Terrain: Voxel Tools `VoxelTerrain` with the Transvoxel mesher and a generator graph built in code (`scripts/world/terrain_builder.gd`). Flat landing site, terraced hills and mesas beyond.
 - Look: flat normals from screen derivatives, wrapped lighting, per-facet tint (`shaders/terrain.gdshader`). Teal sky by day, warm dusk, violet night.
-- Props: sixteen low-poly models made by a Blender script (`tools/blender/make_props.py`): hand drill, drill rig, conveyor, hopper, smelter, launch pad, rocket, lander, solar array, battery, lumen generator, assembler, splitter, sorter, ejecta boulder and supply pod.
+- Models: low-poly models made by a Blender script (`tools/blender/make_models.py`): hand drill, drill rig, conveyor, hopper, smelter, launch pad, rocket, lander, solar array, battery, lumen generator, assembler, splitter, sorter, ejecta boulder and supply pod.
 - Data: items, ores, recipes, assembly recipes, machines, tiers and hand-drill upgrades are .tres files in `data/`.
 
 ## Checks
