@@ -17,6 +17,7 @@ extends Node3D
 ##   --run=SECONDS      let the factory run this long before the screenshot
 ##   --nohud            hide the HUD (for title art)
 ##   --title            show the title screen in a screenshot
+##   --buildfx=SEC      restart every machine's build-in effect, shoot SEC seconds in
 ##   --scan             send a scanner ping as soon as the world is ready
 ##   --eject=ore|pod    drop ejecta 30 m in front of the camera, landing in 3 s
 ##   --quake            set off a tidal quake as soon as the world is ready
@@ -468,6 +469,11 @@ func _screenshot() -> void:
 				Effects.dig_burst(self, hit.position, hit.normal, Db.item_color(&"rock"))
 				await get_tree().create_timer(0.12).timeout
 			await get_tree().create_timer(0.2).timeout
+	if _args.has("buildfx"):
+		# Restart every machine's build-in and catch it part way.
+		for m in factory.views:
+			factory.views[m].play_build()
+		await get_tree().create_timer(float(_args.buildfx)).timeout
 	var path: String = _args.shot
 	get_viewport().get_texture().get_image().save_png(path)
 	print("saved ", path)

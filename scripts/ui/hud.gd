@@ -186,8 +186,9 @@ Q survey scanner: shows ore hidden in the rock around you
 G empty the rubble canister     F headlamp     F1 this help
 Esc pause and settings     F5 save (it also saves every 2 minutes)
 
-Smelt ore into plate, coil and cells, and launch them from the pad.
-Every delivery adds a containment station and pushes the black hole back.
+Smelt ore into ingots, press them into plate, rod and wire, and launch
+them from the pad. Each rocket carries 250 items and eases Strain; finishing
+a contract adds a containment station and opens the next tier.
 Ion storms drain suit power in the open: get under rock or to the lander.
 Machines share the site's power: solar by day, batteries for the night,
 lumen generators once you reach tier 2."""

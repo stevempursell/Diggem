@@ -545,7 +545,9 @@ func _try_place() -> void:
 		Sfx.play("deny", -8.0)
 		GameState.message.emit("Not enough materials for the %s" % _ghost_def.display_name.to_lower())
 		return
-	factory.place(_ghost_def, _ghost_origin, build_dir, _ghost_y)
+	var placed := factory.place(_ghost_def, _ghost_origin, build_dir, _ghost_y)
+	if placed:
+		factory.views[placed].play_build()
 	Sfx.play_at("place", Vector3(_ghost.global_position), get_parent())
 
 

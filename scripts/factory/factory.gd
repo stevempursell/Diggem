@@ -174,7 +174,7 @@ func remove(m: Machine) -> void:
 		back[id] = back.get(id, 0) + held[id]
 	for id in back:
 		GameState.add_item(id, back[id])
-	views[m].queue_free()
+	views[m].play_dismantle()
 	views.erase(m)
 
 

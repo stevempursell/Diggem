@@ -129,7 +129,97 @@ func _item_material(id: StringName) -> Material:
 	return _item_mats[id]
 
 
+const BUILD_SECONDS := 1.0
+static var _build_shader: Shader
+## 0..1 while building in (rising), or taking down (falling); -1 when idle.
+var _build_t := -1.0
+var _build_dir := 1.0
+var _build_mats: Array[ShaderMaterial] = []
+var _build_meshes: Array[MeshInstance3D] = []
+var _build_spark := 0.0
+
+
+## Plays the build-in: the machine fills in from the ground up behind a glowing line.
+func play_build() -> void:
+	_start_build(1.0)
+	_build_t = 0.0
+
+
+## Plays the build-in backwards, then frees this view. The collision goes at once.
+func play_dismantle() -> void:
+	if _body:
+		_body.queue_free()
+		_body = null
+	_start_build(-1.0)
+	_build_t = 1.0
+
+
+func _start_build(dir: float) -> void:
+	_build_dir = dir
+	if _build_shader == null:
+		_build_shader = load("res://shaders/build_in.gdshader")
+	_build_meshes.clear()
+	_build_mats.clear()
+	_collect_meshes(self)
+	for mi in _build_meshes:
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(i)
+			var bm := ShaderMaterial.new()
+			bm.shader = _build_shader
+			if src is BaseMaterial3D:
+				bm.set_shader_parameter("albedo", src.albedo_color)
+				if src.albedo_texture:
+					bm.set_shader_parameter("albedo_tex", src.albedo_texture)
+				bm.set_shader_parameter("roughness", src.roughness)
+				bm.set_shader_parameter("metallic", src.metallic)
+			mi.set_surface_override_material(i, bm)
+			_build_mats.append(bm)
+	_set_cut(0.0 if dir > 0.0 else 1.0)
+
+
+func _collect_meshes(n: Node) -> void:
+	if n is MeshInstance3D and n != _item_mesh:
+		_build_meshes.append(n)
+	for c in n.get_children():
+		_collect_meshes(c)
+
+
+func _set_cut(t: float) -> void:
+	var y := global_position.y - 0.1 + (machine.def.collision_height + 0.6) * t
+	for bm in _build_mats:
+		bm.set_shader_parameter("cut_y", y)
+
+
+func _update_build(delta: float) -> void:
+	_build_t += _build_dir * delta / BUILD_SECONDS
+	var t := clampf(_build_t, 0.0, 1.0)
+	# Ease so the line slows as it reaches the top.
+	_set_cut(1.0 - pow(1.0 - t, 2.0))
+	_build_spark -= delta
+	if _build_spark <= 0.0:
+		_build_spark = 0.08
+		var fp := Vector2(machine.def.footprint) * Factory.CELL * 0.45
+		var y := global_position.y + (machine.def.collision_height + 0.6) * (1.0 - pow(1.0 - t, 2.0))
+		var at := global_position + Vector3(randf_range(-fp.x, fp.x), 0, randf_range(-fp.y, fp.y))
+		at.y = y
+		Effects.grind(get_parent(), at, Vector3.UP)
+	if _build_dir > 0.0 and _build_t >= 1.0:
+		_build_t = -1.0
+		for mi in _build_meshes:
+			if is_instance_valid(mi) and mi.mesh:
+				for i in mi.mesh.get_surface_count():
+					mi.set_surface_override_material(i, null)
+		_build_mats.clear()
+		_build_meshes.clear()
+	elif _build_dir < 0.0 and _build_t <= 0.0:
+		queue_free()
+
+
 func _process(delta: float) -> void:
+	if _build_t >= 0.0:
+		_update_build(delta)
 	if _hum:
 		if machine.spinning and not _hum.playing:
 			_hum.play(randf() * 0.5)
