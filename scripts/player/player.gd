@@ -440,8 +440,10 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	_collect(got)
 	_grind_fx -= ERODE_STEP
 	if _grind_fx <= 0.0:
-		_grind_fx = 0.15
-		Effects.grind(get_parent(), hit.position, hit.normal)
+		_grind_fx = 0.12
+		var cut := Geology.material_at(hit.position - hit.normal * 0.4)
+		var chip := Color(0.5, 0.45, 0.42) if cut == &"rock" else Db.item_color(cut)
+		Effects.grind(get_parent(), hit.position, hit.normal, chip)
 	if not got.is_empty():
 		var best := &"rock"
 		var best_n := 0

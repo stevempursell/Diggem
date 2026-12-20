@@ -13,14 +13,14 @@ static func _meshes() -> void:
 	if _chip_mesh:
 		return
 	var chip := PrismMesh.new()
-	chip.size = Vector3(0.16, 0.12, 0.12)
+	chip.size = Vector3(0.2, 0.15, 0.15)
 	var cm := StandardMaterial3D.new()
 	cm.vertex_color_use_as_albedo = true
 	cm.roughness = 1.0
 	chip.material = cm
 	_chip_mesh = chip
 	var spark := BoxMesh.new()
-	spark.size = Vector3(0.03, 0.03, 0.22)
+	spark.size = Vector3(0.022, 0.26, 0.022)  # long along Y, which align_y points down the flight path
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.vertex_color_use_as_albedo = true
@@ -98,21 +98,42 @@ static func dig_burst(parent: Node, pos: Vector3, normal: Vector3, rock_color: C
 
 
 ## A few sparks and grit while the drill grinds between bites.
-static func grind(parent: Node, pos: Vector3, normal: Vector3) -> void:
+static func grind(parent: Node, pos: Vector3, normal: Vector3, chip_color := Color(0.55, 0.5, 0.48)) -> void:
 	_meshes()
-	var s := _make(parent, pos, normal, _spark_mesh, 5, 0.2)
-	s.color = Color(3.0, 1.5, 0.4)
-	s.initial_velocity_min = 4.0
-	s.initial_velocity_max = 8.0
-	s.gravity = Vector3(0, -6, 0)
+	# A fan of hot sparks off the bit...
+	var s := _make(parent, pos + normal * 0.15, normal, _spark_mesh, 18, 0.5)
+	s.color = Color(3.2, 1.6, 0.45)
+	s.initial_velocity_min = 2.5
+	s.initial_velocity_max = 6.0
+	s.spread = 85.0
+	s.explosiveness = 0.6
+	s.gravity = Vector3(0, -9, 0)
+	s.scale_amount_min = 0.8
+	s.scale_amount_max = 1.6
 	s.particle_flag_align_y = true
-	var g := _make(parent, pos, normal, _chip_mesh, 3, 0.4)
-	g.color = Color(0.55, 0.5, 0.48)
-	g.scale_amount_min = 0.3
-	g.scale_amount_max = 0.6
-	g.initial_velocity_min = 1.5
-	g.initial_velocity_max = 3.0
-	g.gravity = Vector3(0, -12, 0)
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# ...chips of whatever is being cut, thrown out and falling back...
+	var g := _make(parent, pos, normal, _chip_mesh, 7, 0.9)
+	g.color = chip_color
+	g.scale_amount_min = 0.35
+	g.scale_amount_max = 1.0
+	g.initial_velocity_min = 2.0
+	g.initial_velocity_max = 5.0
+	g.spread = 65.0
+	g.angular_velocity_min = -400.0
+	g.angular_velocity_max = 400.0
+	g.gravity = Vector3(0, -14, 0)
+	# ...and a brief warm flash on the face.
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.62, 0.3)
+	l.light_energy = 2.2
+	l.omni_range = 2.5
+	l.shadow_enabled = false
+	parent.add_child(l)
+	l.global_position = pos + normal * 0.3
+	var tw := l.create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.14)
+	tw.tween_callback(l.queue_free)
 
 
 static func _make(parent: Node, pos: Vector3, normal: Vector3, mesh: Mesh, amount: int, life: float) -> CPUParticles3D:
