@@ -11,7 +11,11 @@ signal radio(text: String)
 
 ## The suit grows with each tier: bigger pack, more power.
 func pack_capacity() -> int:
-	return 400 + 100 * tier
+	return 400 + 100 * tier + pack_bonus
+
+
+## Extra pack space found in supply pods.
+var pack_bonus := 0
 
 var inventory: Dictionary = {}   # item id -> count
 ## Tiers completed so far. The player is working toward tier `tier + 1`.
@@ -178,6 +182,7 @@ func reset() -> void:
 	suit_power = max_suit_power
 	terrain_consumed = 0.0
 	strain = 20.0
+	pack_bonus = 0
 	black_hole_size = 1.0
 	play_time = 0.0
 	stats.clear()
@@ -193,6 +198,7 @@ func save_state() -> Dictionary:
 		"suit_power": suit_power,
 		"terrain_consumed": terrain_consumed,
 		"strain": strain,
+		"pack_bonus": pack_bonus,
 		"play_time": play_time,
 		"stats": stats,
 	}
@@ -206,6 +212,7 @@ func load_state(d: Dictionary) -> void:
 	suit_power = d.get("suit_power", max_suit_power)
 	terrain_consumed = d.get("terrain_consumed", 0.0)
 	strain = d.get("strain", 20.0)
+	pack_bonus = int(d.get("pack_bonus", 0))
 	play_time = d.get("play_time", 0.0)
 	stats = d.get("stats", {})
 	inventory_changed.emit()

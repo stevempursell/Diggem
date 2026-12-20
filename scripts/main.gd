@@ -18,6 +18,7 @@ extends Node3D
 ##   --nohud            hide the HUD (for title art)
 ##   --title            show the title screen in a screenshot
 ##   --scan             send a scanner ping as soon as the world is ready
+##   --eject=ore|pod    drop ejecta 30 m in front of the camera, landing in 3 s
 ##   --quake            set off a tidal quake as soon as the world is ready
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
@@ -25,7 +26,7 @@ extends Node3D
 ##   --autotest         headless check of digging and the factory; prints results
 ##   --savetest=write|check   headless save round trip in its own slot (run write, then check)
 ## Keys: Esc pause, F5 quicksave, F1 controls.
-## Debug keys: F9 demo factory, F10 next storm phase, F11 free ore, F12 tidal quake.
+## Debug keys: F8 ejecta, F9 demo factory, F10 next storm phase, F11 free ore, F12 tidal quake.
 
 const LANDER_POS := Vector3(-9, 0, -3)
 const PAD_ORIGIN := Vector2i(1, -5)
@@ -40,6 +41,7 @@ var hazards: Hazards
 var clock: DayCycle
 var objectives: Objectives
 var quakes: Quakes
+var ejecta: Ejecta
 var menus: Menus
 var viewer: VoxelViewer
 var _args := {}
@@ -186,6 +188,13 @@ func _start(mode: String) -> void:
 	quakes.lander_pos = LANDER_POS
 	add_child(quakes)
 
+	ejecta = Ejecta.new()
+	ejecta.player = player
+	ejecta.factory = factory
+	ejecta.lander_pos = LANDER_POS
+	add_child(ejecta)
+	player.ejecta = ejecta
+
 	objectives = Objectives.new()
 	objectives.factory = factory
 	add_child(objectives)
@@ -197,6 +206,7 @@ func _start(mode: String) -> void:
 	hud.clock = clock
 	hud.objectives = objectives
 	hud.quakes = quakes
+	hud.ejecta = ejecta
 	hud.lander_pos = LANDER_POS
 	add_child(hud)
 	if _args.has("nohud"):
@@ -271,6 +281,14 @@ func _on_world_ready() -> void:
 			factory.place(m, spots[i], 2, 0.0)
 			i += 1
 	player.frozen = false
+	if _args.has("eject"):
+		var d := ejecta.launch(22.0, 3.0, _args.eject)
+		if not d.is_empty():
+			var g = ejecta._ground(d.pos)
+			var at: Vector3 = d.pos
+			at.y = (g if g != null else at.y) + 1.0
+			var look := at - player.camera.global_position
+			player.look_at_angles(atan2(-look.x, -look.z), atan2(look.y, Vector2(look.x, look.z).length()))
 	if _args.has("scan"):
 		player.scanner.ping()
 	if _args.has("quake"):
@@ -404,6 +422,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F9: build_demo()
 			KEY_F10: hazards.advance()
 			KEY_F12: quakes.quake()
+			KEY_F8: ejecta.launch()
 			KEY_F11:
 				for id in [&"ferrite_ore", &"malachite_ore", &"lumenite_ore", &"rock"]:
 					GameState.add_item(id, 50)
@@ -536,6 +555,18 @@ func _autotest() -> void:
 	if counts != [2, 2, 2]:
 		print("FAIL: splitter uneven")
 		ok = false
+	# 9. Ejecta: an ore fall lands, gets dug out and disappears; a supply pod gives parts.
+	var ore := ejecta.launch(20.0, 0.2, "ore")
+	var pod := ejecta.launch(26.0, 0.2, "pod")
+	await get_tree().create_timer(1.5).timeout
+	var dug_ej := 0
+	while ejecta.drops.has(ore) and dug_ej < 5000:
+		dug_ej += ejecta.mine(ore, 60)[StringName(ore.item)]
+	var opened := ejecta.interact(pod)
+	print("ejecta: ore fall gave %d of %d, pod: %s" % [dug_ej, ore.total, opened])
+	if dug_ej != ore.total or ejecta.drops.has(ore) or ejecta.drops.has(pod) or not ore.has("node"):
+		print("FAIL: ejecta")
+		ok = false
 	print("AUTOTEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)
 
@@ -553,6 +584,9 @@ func _savetest() -> void:
 		factory.place(Db.machine(&"smelter"), Vector2i(3, 3), 1, 0.0)
 		factory.machine_at(Vector2i(3, 3)).interact()
 		clock.t = 0.55
+		var drop := ejecta.launch(300.0, 999.0, "ore")
+		drop.units = 77
+		GameState.strain = 42.0
 		player.global_position = Vector3(4, 0.5, 9)
 		print("savetest wrote: inventory %s, machines %d, hole %.2f" % [GameState.inventory, factory.machines.size(),
 			factory.voxel_tool.get_voxel_f(SAVETEST_HOLE)])
@@ -570,7 +604,9 @@ func _savetest() -> void:
 		print("FAIL: smelter missing"); ok = false
 	else:
 		print("  smelter: ", sm.describe().replace("\n", " | "))
-	if GameState.count(&"rock") != 40 or absf(clock.t - 0.55) > 0.01:
+	if ejecta.drops.size() != 1 or ejecta.drops[0].units != 77 or ejecta.drops[0].landed:
+		print("FAIL: ejecta not restored: ", ejecta.drops); ok = false
+	if GameState.count(&"rock") != 40 or absf(clock.t - 0.55) > 0.01 or absf(GameState.strain - 42.0) > 0.5:
 		print("FAIL: game state not restored"); ok = false
 	print("SAVETEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)

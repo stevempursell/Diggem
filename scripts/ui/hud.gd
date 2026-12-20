@@ -14,6 +14,7 @@ var factory: Factory
 var clock: DayCycle
 var objectives: Objectives
 var quakes: Quakes
+var ejecta: Ejecta
 var lander_pos := Vector3.ZERO
 
 var _tier_label: Label
@@ -229,6 +230,9 @@ func _draw_compass() -> void:
 				marks.append([m.center(), ACCENT, "Pad"])
 	if quakes and quakes._marker_time > 0.0:
 		marks.append([quakes.last_fissure, Color(1.0, 0.75, 0.4), "Fissure"])
+	if ejecta:
+		for e in ejecta.markers():
+			marks.append([e[0], Color(0.95, 0.6, 1.0), e[1]])
 	marks.append([here + SkyRig.HOLE_DIR * 1000.0, Color(0.8, 0.55, 1.0), ""])
 	var used: Array[Rect2] = []
 	for mk in marks:

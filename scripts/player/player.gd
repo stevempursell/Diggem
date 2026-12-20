@@ -29,6 +29,7 @@ var hazards: Hazards
 var lander_pos := Vector3.ZERO
 var clock: DayCycle
 var scanner: Scanner
+var ejecta: Ejecta
 var frozen := true
 
 var camera: Camera3D
@@ -341,8 +342,21 @@ func _machine_from(hit: Dictionary) -> Machine:
 	return null
 
 
+func _ejecta_from(hit: Dictionary) -> Variant:
+	if hit.is_empty() or hit.collider == null or not hit.collider.has_meta("ejecta"):
+		return null
+	return hit.collider.get_meta("ejecta")
+
+
 func _update_aim_info(hit: Dictionary) -> void:
 	aim_info = ""
+	var ej = _ejecta_from(hit)
+	if ej != null and camera.global_position.distance_to(hit.position) < 8.0:
+		if ej.kind == "ore":
+			aim_info = "%s ore fall  %d units\n[LMB] dig it out" % [Db.item_name(StringName(ej.item)), ej.units]
+		else:
+			aim_info = "Supply pod from the Hollow\n[E] open"
+		return
 	var m := _machine_from(hit)
 	if m and camera.global_position.distance_to(hit.position) < INTERACT_RANGE:
 		aim_info = m.describe()
@@ -361,6 +375,15 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	_vm_kick = 1.0
+	var ej = _ejecta_from(hit)
+	if ej != null:
+		if ej.kind == "ore" and _bite_timer <= 0.0 and camera.global_position.distance_to(hit.position) < t.reach + 1.0:
+			_bite_timer = t.interval
+			var got := ejecta.mine(ej, maxi(1, roundi(1.2 * t.radius * t.radius)))
+			Sfx.play("bite", -8.0, randf_range(1.1, 1.4))
+			_collect(got)
+			Effects.dig_burst(get_parent(), hit.position, hit.normal, Db.item_color(StringName(ej.item)))
+		return
 	if hit.is_empty() or _machine_from(hit) != null:
 		return
 	if camera.global_position.distance_to(hit.position) > t.reach or _bite_timer > 0.0:
@@ -485,6 +508,11 @@ func _try_remove() -> void:
 
 func _interact() -> void:
 	var hit := _aim()
+	var ej = _ejecta_from(hit)
+	if ej != null and camera.global_position.distance_to(hit.position) < 8.0:
+		Sfx.play("ui", -8.0, 1.1)
+		GameState.message.emit(ejecta.interact(ej))
+		return
 	var m := _machine_from(hit)
 	if m and camera.global_position.distance_to(hit.position) < INTERACT_RANGE:
 		var text := m.interact()

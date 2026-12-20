@@ -28,12 +28,14 @@ PALETTE = {
     "yellow": (0.95, 0.70, 0.12),
     "glass": (0.30, 0.75, 0.85),
     "panel": (0.06, 0.12, 0.30),
+    "dark_rock": (0.16, 0.14, 0.16),
 }
 EMISSIVE = {
     "furnace": ((1.0, 0.45, 0.08), 6.0),
     "lamp": ((0.35, 0.95, 1.0), 4.0),
     "lumen": ((0.7, 0.35, 1.0), 5.0),
     "charge": ((0.4, 1.0, 0.45), 3.0),
+    "crystal": ((1.0, 1.0, 1.0), 2.0),
 }
 _materials = {}
 
@@ -373,7 +375,55 @@ def sorter():
     export("sorter")
 
 
-ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander, solar_array, lumen_generator, battery, assembler, splitter, sorter)
+def rock(name, radius, loc, material, seed, rough=0.28, parent=None):
+    """A low-poly lump: an icosphere with its vertices pushed in and out."""
+    import random
+    rnd = random.Random(seed)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=radius, location=loc)
+    obj = bpy.context.active_object
+    obj.name = name
+    for v in obj.data.vertices:
+        v.co *= 1.0 + rnd.uniform(-rough, rough)
+    obj.scale = (1.0, 1.0, 0.8)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return _finish(obj, material, 0.0, parent)
+
+
+def boulder():
+    """Ejecta ore fall: a charred lump with crystal veins. Crystals are tinted per ore in game."""
+    root = empty("Boulder")
+    rock("Body", 2.4, (0, 0, 0), "dark_rock", 7, parent=root)
+    rock("Lobe", 1.5, (1.7, 0.6, 0.6), "dark_rock", 11, parent=root)
+    import random
+    rnd = random.Random(3)
+    for i in range(9):
+        a = rnd.uniform(0, math.tau)
+        e = rnd.uniform(-0.2, 1.1)
+        d = 2.2
+        loc = (math.cos(a) * math.cos(e) * d, math.sin(a) * math.cos(e) * d, math.sin(e) * d * 0.8)
+        rot = (rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), a)
+        cyl(f"Crystal{i}", 0.32, rnd.uniform(1.0, 1.8), loc, "crystal", rot=rot, verts=5, bevel=0.0, radius2=0.05, parent=root)
+    export("boulder")
+
+
+def supply_pod():
+    """Ejecta supply pod: a scorched cargo capsule with fins and a beacon. Hatch faces +Y."""
+    root = empty("SupplyPod")
+    cyl("Shell", 0.9, 2.4, (0, 0, 1.2), "white", verts=8, parent=root)
+    cyl("Nose", 0.9, 0.7, (0, 0, 2.75), "orange", verts=8, radius2=0.35, parent=root)
+    cyl("Scorch", 0.95, 0.6, (0, 0, 0.3), "dark", verts=8, parent=root)
+    for i in range(4):
+        a = i * math.pi / 2 + math.pi / 4
+        box(f"Fin{i}", (0.12, 0.7, 0.9), (math.cos(a) * 0.95, math.sin(a) * 0.95, 0.6), "orange", 0.02, rot=(0, 0, a + math.pi / 2), parent=root)
+    box("Hatch", (0.9, 0.1, 1.1), (0, 0.86, 1.3), "grey", 0.03, parent=root)
+    box("HatchLight", (0.5, 0.06, 0.08), (0, 0.92, 1.9), "charge", 0.0, parent=root)
+    for z in (0.95, 1.75):
+        box(f"Band{z}", (1.86, 1.86, 0.1), (0, 0, z), "orange", 0.0, rot=(0, 0, math.pi / 8), parent=root)
+    cyl("Beacon", 0.12, 0.3, (0, 0, 3.2), "lamp", verts=6, parent=root)
+    export("supply_pod")
+
+
+ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander, solar_array, lumen_generator, battery, assembler, splitter, sorter, boulder, supply_pod)
 
 if __name__ == "__main__":
     import sys

@@ -60,6 +60,7 @@ static func write(main: Node) -> VoxelSaveCompletionTracker:
 		"machines": machines,
 		"objectives": main.objectives.save_state() if main.objectives else {},
 		"quakes": main.quakes.save_state() if main.quakes else {},
+		"ejecta": main.ejecta.save_state() if main.ejecta else {},
 	}
 	var f := FileAccess.open(GAME_FILE, FileAccess.WRITE)
 	f.store_string(JSON.stringify(d, "\t"))
@@ -98,3 +99,5 @@ static func apply(main: Node, d: Dictionary) -> void:
 		main.objectives.load_state(d.get("objectives", {}))
 	if main.quakes:
 		main.quakes.load_state(d.get("quakes", {}))
+	if main.ejecta:
+		main.ejecta.load_state(d.get("ejecta", {}))
