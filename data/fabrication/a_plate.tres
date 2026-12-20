@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+input_id = &"iron_ingot"
+input_count = 3
+output_id = &"ferrite_plate"
+output_count = 2
+seconds = 2.0

@@ -200,6 +200,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_tool(Tool.BUILD)
 	elif event.is_action_pressed("rotate") and tool == Tool.BUILD:
 		build_dir = (build_dir + 1) % 4
+	elif event.is_action_pressed("rotate"):
+		var hit := _aim()
+		var m := _machine_from(hit)
+		if m and camera.global_position.distance_to(hit.position) < INTERACT_RANGE:
+			var text := m.alt_interact()
+			if text:
+				Sfx.play("ui", -8.0, 1.3)
+				GameState.message.emit(text)
+	elif event.is_action_pressed("work_order") and tool == Tool.BUILD:
+		_pay_work_order()
 	elif event.is_action_pressed("interact"):
 		_interact()
 	elif event.is_action_pressed("dump_rock"):
@@ -463,6 +473,8 @@ func _update_ghost(hit: Dictionary) -> void:
 	for id in def.cost:
 		cost.append("%s %d/%d" % [Db.item_name(id), GameState.count(id), def.cost[id]])
 	tool_hint = "Build: %s   (%s)\n[Wheel] choose  [R] rotate  [LMB] place  [RMB] take down" % [def.display_name, ", ".join(cost)]
+	if def.unlock_tier <= GameState.tier and not GameState.is_unlocked(def):
+		tool_hint = "%s needs a work order: %s\nPay it at the lander with [U]" % [def.display_name, GameState.cost_text(def.work_order)]
 	if _ghost_def != def:
 		_clear_ghost()
 		_ghost = Factory.make_ghost(def)
@@ -504,6 +516,24 @@ func _try_remove() -> void:
 		Sfx.play_at("remove", m.center(), get_parent())
 		factory.remove(m)
 		GameState.message.emit("Took down the %s" % m.def.display_name.to_lower())
+
+
+## Work orders are paid at the lander, for the machine picked in the build menu.
+const ORDER_RANGE := 14.0
+
+
+func _pay_work_order() -> void:
+	var def: MachineDef = Db.machines[build_index]
+	if def.work_order.is_empty() or GameState.is_unlocked(def):
+		GameState.message.emit("%s needs no work order" % def.display_name)
+		return
+	if Vector2(global_position.x - lander_pos.x, global_position.z - lander_pos.z).length() > ORDER_RANGE:
+		Sfx.play("deny", -8.0)
+		GameState.message.emit("Work orders are paid at the lander. Head back to it and press U.")
+		return
+	var before := GameState.is_unlocked(def)
+	GameState.message.emit(GameState.pay_order(def))
+	Sfx.play("place" if GameState.is_unlocked(def) and not before else "deny", -6.0)
 
 
 func _interact() -> void:

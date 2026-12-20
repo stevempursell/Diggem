@@ -92,6 +92,11 @@ func interact() -> String:
 	return ""
 
 
+## The player pressed R on it. Returns a line for the HUD, or "" if it has no option.
+func alt_interact() -> String:
+	return ""
+
+
 ## One or two lines shown when the player looks at it.
 func describe() -> String:
 	return def.display_name + ("\n" + status if status else "")

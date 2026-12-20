@@ -14,8 +14,13 @@ var progress := 0.0
 var _out_timer := 0.0
 
 
+## Input item id -> RecipeDef. The fabricator overrides this.
+func recipes() -> Dictionary:
+	return Db.recipes
+
+
 func accept(it: StringName, from: Vector2i) -> bool:
-	if from == front_cell() or not Db.recipes.has(it):
+	if from == front_cell() or not recipes().has(it):
 		return false
 	if inputs.get(it, 0) >= INPUT_CAP:
 		return false
@@ -26,7 +31,7 @@ func accept(it: StringName, from: Vector2i) -> bool:
 func tick(dt: float) -> void:
 	if recipe == null:
 		for id in inputs:
-			var r: RecipeDef = Db.recipes[id]
+			var r: RecipeDef = recipes()[id]
 			if inputs[id] >= r.input_count and _sum(outputs) + r.output_count <= OUTPUT_CAP:
 				recipe = r
 				inputs[id] -= r.input_count
@@ -42,7 +47,7 @@ func tick(dt: float) -> void:
 			status += "  (power %d%%)" % int(factory.power_ratio * 100)
 		if progress >= 1.0:
 			_add(outputs, recipe.output_id, recipe.output_count)
-			GameState.stat("goods_made", recipe.output_count)
+			GameState.stat(stat_name(), recipe.output_count)
 			if recipe.output_id == &"lumen_cell":
 				GameState.stat("lumen_made", recipe.output_count)
 			for i in recipe.output_count:
@@ -76,7 +81,7 @@ func interact() -> String:
 	if took:
 		parts.append("Took %d goods" % took)
 	var loaded := 0
-	for id in Db.recipes:
+	for id in recipes():
 		var room: int = INPUT_CAP - inputs.get(id, 0)
 		var n := mini(room, GameState.count(id))
 		if n > 0:
@@ -84,8 +89,8 @@ func interact() -> String:
 			_add(inputs, id, n)
 			loaded += n
 	if loaded:
-		parts.append("Loaded %d ore" % loaded)
-	return ". ".join(parts) if parts else "No ore to smelt and nothing ready"
+		parts.append("Loaded %d %s" % [loaded, load_word()])
+	return ". ".join(parts) if parts else empty_text()
 
 
 func describe() -> String:
@@ -95,8 +100,24 @@ func describe() -> String:
 	var outs: Array[String] = []
 	for id in outputs:
 		outs.append("%s %d" % [Db.item_name(id), outputs[id]])
-	return "Smelter  %s\nIn: %s   Out: %s\n[E] load ore / take goods" % [
-		status, ", ".join(ins) if ins else "-", ", ".join(outs) if outs else "-"]
+	return "%s  %s\nIn: %s   Out: %s\n%s" % [def.display_name,
+		status, ", ".join(ins) if ins else "-", ", ".join(outs) if outs else "-", controls_text()]
+
+
+func stat_name() -> String:
+	return "ingots_made"
+
+
+func load_word() -> String:
+	return "ore"
+
+
+func empty_text() -> String:
+	return "No ore to smelt and nothing ready"
+
+
+func controls_text() -> String:
+	return "[E] load ore / take ingots"
 
 
 func held_items() -> Dictionary:
@@ -122,7 +143,7 @@ func load_state(d: Dictionary) -> void:
 	for id in out_order:
 		_add(outputs, id, 1)
 	var r: String = d.get("recipe", "")
-	recipe = Db.recipes.get(StringName(r)) if r != "" else null
+	recipe = recipes().get(StringName(r)) if r != "" else null
 	progress = d.get("progress", 0.0)
 
 

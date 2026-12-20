@@ -273,7 +273,7 @@ func _on_world_ready() -> void:
 		build_demo()
 	if _args.has("showcase"):
 		var spots := [Vector2i(-4, 1), Vector2i(-2, 1), Vector2i(0, 1), Vector2i(2, 1), Vector2i(4, 1),
-			Vector2i(-3, -1), Vector2i(-1, -1), Vector2i(3, -1), Vector2i(5, -1)]
+			Vector2i(-3, -1), Vector2i(-1, -1), Vector2i(3, -1), Vector2i(5, -1), Vector2i(-5, -1)]
 		var i := 0
 		for m in Db.machines:
 			if m.id in [&"conveyor", &"launch_pad"] or i >= spots.size():
@@ -399,10 +399,17 @@ func build_demo() -> void:
 	hop._store(&"ferrite_ore", 40)
 	hop._store(&"malachite_ore", 20)
 	place.call(&"smelter", Vector2i(0, 3), 1)
+	for id in [&"solar_array", &"drill_rig"]:
+		if not GameState.orders_paid.has(id):
+			GameState.orders_paid.append(id)
 	place.call(&"solar_array", Vector2i(-1, 5), 0)
 	place.call(&"solar_array", Vector2i(0, 5), 0)
+	place.call(&"solar_array", Vector2i(-2, 5), 0)
+	# Smelter -> fabricator -> launch pad. The fabricator presses iron into plate
+	# and copper into wire, both of which the first delivery wants.
 	place.call(&"conveyor", Vector2i(1, 3), 0)
-	for z in [2, 1, 0, -1, -2, -3]:
+	place.call(&"fabricator", Vector2i(1, 2), 0)
+	for z in [1, 0, -1, -2, -3]:
 		place.call(&"conveyor", Vector2i(1, z), 0)
 	GameState.message.emit("Demo factory built.")
 
@@ -491,6 +498,7 @@ func _autotest() -> void:
 		ok = false
 	# 3. Build the demo factory and let it run.
 	GameState.add_item(&"ferrite_plate", 10)
+	GameState.add_item(&"copper_wire", 10)
 	build_demo()
 	var pad: Machine = factory.machine_at(PAD_ORIGIN)
 	pad.interact()
@@ -513,16 +521,46 @@ func _autotest() -> void:
 	if drill.mined_total == 0:
 		print("FAIL: drill mined nothing")
 		ok = false
-	# 4. Assembler: hand-load parts and check a core comes out.
+	var fab: Fabricator
+	for m in factory.machines:
+		if m is Fabricator:
+			fab = m
+	print("fabricator made %d parts" % GameState.stats.get("parts_made", 0))
+	if GameState.stats.get("parts_made", 0) == 0:
+		print("FAIL: fabricator made nothing")
+		ok = false
+	# 3b. Work orders: locked until paid, at the lander only.
+	var drill_def := Db.machine(&"drill_rig")
+	GameState.orders_paid.erase(&"drill_rig")
+	var locked := not GameState.is_unlocked(drill_def)
+	GameState.add_item(&"ferrite_plate", 10); GameState.add_item(&"iron_rod", 10); GameState.add_item(&"copper_wire", 6)
+	print("work order: ", GameState.pay_order(drill_def))
+	if not locked or not GameState.is_unlocked(drill_def) or GameState.count(&"iron_rod") != 0:
+		print("FAIL: work order")
+		ok = false
+	# 3c. Fabricator switches iron between plate and rod.
+	var fab2: Fabricator = factory.place(Db.machine(&"fabricator"), Vector2i(8, 7), 1, 0.0)
+	print(fab2.alt_interact())
+	GameState.add_item(&"iron_ingot", 4)
+	fab2.interact()
+	# 4. Assembler: hand-load parts and check a field brace and a relay unit come out.
 	GameState.tier = 3
 	var asm_def := Db.machine(&"assembler")
+	GameState.orders_paid.append(&"assembler")
 	var asm: Assembler = factory.place(asm_def, Vector2i(4, 7), 1, 0.0)
-	GameState.add_item(&"ferrite_plate", 4); GameState.add_item(&"copper_coil", 4); GameState.add_item(&"lumen_cell", 2)
+	GameState.add_item(&"ferrite_plate", 2); GameState.add_item(&"iron_rod", 2)
+	GameState.add_item(&"copper_wire", 4); GameState.add_item(&"lumen_cell", 1)
 	asm.interact()
-	await get_tree().create_timer(16.0).timeout
+	await get_tree().create_timer(6.0).timeout
+	asm.interact()
+	await get_tree().create_timer(9.0).timeout
 	print("assembler: ", asm.describe().replace("\n", " | "))
-	if not asm.outputs.has(&"containment_core") and GameState.stats.get("cores_made", 0) == 0:
-		print("FAIL: assembler made no cores")
+	print("fabricator 2: ", fab2.describe().replace("\n", " | "))
+	if GameState.stats.get("assembled", 0) < 2:
+		print("FAIL: assembler made %d parts, wanted a brace and a relay unit" % GameState.stats.get("assembled", 0))
+		ok = false
+	if not fab2.outputs.has(&"iron_rod"):
+		print("FAIL: fabricator did not make rod")
 		ok = false
 	# 5. Sorter and splitter: feed mixed ore in at the back, count what comes out each side.
 	var hop := Db.machine(&"hopper")
@@ -636,7 +674,7 @@ func _uitest() -> void:
 	await get_tree().physics_frame
 	if uitest_stage == 0:
 		Digging.bite(factory.voxel_tool, SAVETEST_HOLE, 2.0)
-		GameState.add_item(&"copper_coil", 7)
+		GameState.add_item(&"copper_wire", 7)
 		await get_tree().create_timer(0.5).timeout
 		_pause()
 		print("uitest paused %s, pause menu open %s" % [get_tree().paused, menus.is_open()])
@@ -648,8 +686,8 @@ func _uitest() -> void:
 		menus.quit_to_title.emit()
 		return
 	var hole := factory.voxel_tool.get_voxel_f(SAVETEST_HOLE)
-	var ok := GameState.count(&"copper_coil") == 7 and hole > 0.0 and not get_tree().paused
-	print("uitest continued: coil %d, hole %.2f, paused %s, pad %s" % [GameState.count(&"copper_coil"), hole,
+	var ok := GameState.count(&"copper_wire") == 7 and hole > 0.0 and not get_tree().paused
+	print("uitest continued: coil %d, hole %.2f, paused %s, pad %s" % [GameState.count(&"copper_wire"), hole,
 		get_tree().paused, factory.machine_at(PAD_ORIGIN) != null])
 	if factory.machine_at(PAD_ORIGIN) == null:
 		ok = false

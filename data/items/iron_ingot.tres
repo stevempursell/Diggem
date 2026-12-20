@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"iron_ingot"
+display_name = "Iron ingot"
+color = Color(0.72, 0.7, 0.68, 1)
+is_ore = false
+deliverable = false

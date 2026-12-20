@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 tier = 2
-requirements = { &"ferrite_plate": 25, &"copper_coil": 15 }
+requirements = { &"field_brace": 10 }
 shrink = 0.12
-unlock_text = "Lumen generator and Hand drill Mk3"
+unlock_text = "Lumen generator work order, Hand drill Mk3"

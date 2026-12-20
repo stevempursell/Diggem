@@ -4,8 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-id = &"containment_core"
-inputs = { &"ferrite_plate": 2, &"copper_coil": 2, &"lumen_cell": 1 }
-output_id = &"containment_core"
+id = &"relay_unit"
+inputs = { &"field_brace": 1, &"copper_wire": 4, &"lumen_cell": 1 }
+output_id = &"relay_unit"
 output_count = 1
 seconds = 6.0

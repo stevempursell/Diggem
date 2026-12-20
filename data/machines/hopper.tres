@@ -14,4 +14,5 @@ footprint = Vector2i(1, 1)
 cost = { &"ferrite_ore": 4, &"rock": 8 }
 unlock_tier = 0
 hotkey_order = 4
+work_order = {}
 collision_height = 1.55

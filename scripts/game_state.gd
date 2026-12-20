@@ -16,6 +16,34 @@ func pack_capacity() -> int:
 
 ## Extra pack space found in supply pods.
 var pack_bonus := 0
+## Machines whose work order has been paid.
+var orders_paid: Array[StringName] = []
+
+
+func is_unlocked(def: MachineDef) -> bool:
+	return def.unlock_tier <= tier and (def.work_order.is_empty() or orders_paid.has(def.id))
+
+
+## Pays `def`'s work order from the pack. Returns a line for the HUD.
+func pay_order(def: MachineDef) -> String:
+	if is_unlocked(def):
+		return "%s is already unlocked" % def.display_name
+	if def.unlock_tier > tier:
+		return "%s's work order opens at containment tier %d" % [def.display_name, def.unlock_tier]
+	if not can_afford(def.work_order):
+		return "Work order for %s needs %s" % [def.display_name, cost_text(def.work_order)]
+	for id in def.work_order:
+		remove_item(id, def.work_order[id])
+	orders_paid.append(def.id)
+	stat("orders_paid")
+	return "Work order paid. %s unlocked." % def.display_name
+
+
+func cost_text(cost: Dictionary) -> String:
+	var parts: Array[String] = []
+	for id in cost:
+		parts.append("%d/%d %s" % [count(id), cost[id], Db.item_name(id).to_lower()])
+	return ", ".join(parts)
 
 var inventory: Dictionary = {}   # item id -> count
 ## Tiers completed so far. The player is working toward tier `tier + 1`.
@@ -155,7 +183,7 @@ func complete_tier() -> void:
 	var unlocks: Array[String] = []
 	for m in Db.machines:
 		if m.unlock_tier == tier:
-			unlocks.append(m.display_name)
+			unlocks.append(m.display_name + (" (work order)" if not m.work_order.is_empty() else ""))
 	for t in Db.hand_tools:
 		if t.unlock_tier == tier:
 			unlocks.append(t.display_name)
@@ -183,6 +211,7 @@ func reset() -> void:
 	terrain_consumed = 0.0
 	strain = 20.0
 	pack_bonus = 0
+	orders_paid.clear()
 	black_hole_size = 1.0
 	play_time = 0.0
 	stats.clear()
@@ -199,6 +228,7 @@ func save_state() -> Dictionary:
 		"terrain_consumed": terrain_consumed,
 		"strain": strain,
 		"pack_bonus": pack_bonus,
+		"orders_paid": Array(orders_paid).map(func(s): return String(s)),
 		"play_time": play_time,
 		"stats": stats,
 	}
@@ -213,6 +243,9 @@ func load_state(d: Dictionary) -> void:
 	terrain_consumed = d.get("terrain_consumed", 0.0)
 	strain = d.get("strain", 20.0)
 	pack_bonus = int(d.get("pack_bonus", 0))
+	orders_paid.clear()
+	for s in d.get("orders_paid", []):
+		orders_paid.append(StringName(s))
 	play_time = d.get("play_time", 0.0)
 	stats = d.get("stats", {})
 	inventory_changed.emit()

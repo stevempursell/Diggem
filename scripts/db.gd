@@ -10,6 +10,7 @@ var machines: Array[MachineDef] = []
 var tiers: Array[TierDef] = []
 var hand_tools: Array[HandToolDef] = []
 var assemblies: Array[AssemblyDef] = []
+var fabrications: Array[RecipeDef] = []
 
 
 func _init() -> void:
@@ -25,6 +26,8 @@ func _init() -> void:
 	for r in _load_all("res://data/tiers"):
 		tiers.append(r)
 	tiers.sort_custom(func(a, b): return a.tier < b.tier)
+	for r in _load_all("res://data/fabrication"):
+		fabrications.append(r)
 	for r in _load_all("res://data/assembly"):
 		assemblies.append(r)
 	for r in _load_all("res://data/tools"):

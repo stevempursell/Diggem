@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 tier = 3
-requirements = { &"ferrite_plate": 40, &"copper_coil": 30, &"lumen_cell": 8 }
+requirements = { &"field_brace": 20, &"copper_wire": 30 }
 shrink = 0.15
-unlock_text = "Assembler"
+unlock_text = "Relay units at the assembler"

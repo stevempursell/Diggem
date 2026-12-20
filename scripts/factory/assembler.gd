@@ -56,7 +56,7 @@ func tick(dt: float) -> void:
 			status += "  (power %d%%)" % int(factory.power_ratio * 100)
 		if progress >= 1.0:
 			_add(outputs, job.output_id, job.output_count)
-			GameState.stat("cores_made", job.output_count)
+			GameState.stat("assembled", job.output_count)
 			job = null
 	else:
 		status = "Waiting for parts" if not inputs.is_empty() else "Idle"
@@ -93,7 +93,7 @@ func interact() -> String:
 				loaded += n
 	if loaded:
 		parts.append("Loaded %d parts" % loaded)
-	return ". ".join(parts) if parts else "Needs ferrite plate, copper coil and lumen cells"
+	return ". ".join(parts) if parts else "Needs plate and rod for field braces, or a brace, wire and a lumen cell for a relay unit"
 
 
 func describe() -> String:
@@ -104,7 +104,7 @@ func describe() -> String:
 	var outs: Array[String] = []
 	for id in outputs:
 		outs.append("%s %d" % [Db.item_name(id), outputs[id]])
-	return "Assembler  %s\nIn: %s   Out: %s\n[E] load parts / take cores" % [
+	return "Assembler  %s\nIn: %s   Out: %s\n[E] load parts / take what it made" % [
 		status, ", ".join(ins), ", ".join(outs) if outs else "-"]
 
 

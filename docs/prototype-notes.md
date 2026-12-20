@@ -6,7 +6,9 @@ What the alpha build does, the design calls made for it, and what is left out. S
 
 The game opens on a title screen (Continue, New game, Settings, Controls, Quit). You land on a flat pad of ground next to your lander and a launch pad with a rocket on it. A "Next" card in the top left walks you through the first hour one step at a time, and quietly skips steps you have already done.
 
-The hand drill carves rock; coloured bands in the rock are ore, and what you carve out is exactly what was in the ground. You carry ore to a smelter, take out plates and coil, and load them onto the launch pad. When a delivery is full the rocket launches, the containment tier goes up, the black hole shrinks a little and gains another containment station, and new kit unlocks.
+The hand drill carves rock; coloured bands in the rock are ore, and what you carve out is exactly what was in the ground. You carry ore to a smelter and get ingots, then a fabricator presses iron ingots into plate or rod (R on it switches) and draws copper ingots into wire. Parts go onto the launch pad. When a delivery is full the rocket launches, the containment tier goes up, Strain drops, the black hole gains another containment station, and new work orders open.
+
+**Work orders** unlock machines, as in the design doc. Pick a machine in the build menu, stand by the lander and press U to pay its order in parts; after that it costs only its build price. The smelter, fabricator, conveyors, hopper, splitter and launch pad need no order.
 
 Machines share one site power grid. The lander gives 6 kW, enough to limp along. Solar arrays add power by day, batteries carry the site through the night, and from tier 2 lumen generators burn lumen cells for steady power. Drill rigs, smelters and assemblers slow down in proportion when the grid is short.
 
@@ -20,7 +22,7 @@ Hazards arrive one per tier, as the design doc asks. After the first launch, ion
 
 **Survey scanner.** Q sends a ping that shows the ore hidden in the rock around you as points seen through the ground. It reaches 25 m, 50 m from tier 2 and 100 m from tier 4. It shows where ore is, not how the vein runs.
 
-At tier 3 the assembler unlocks. It combines 2 plate, 2 coil and 1 lumen cell into a containment core, and from tier 4 on deliveries need cores.
+The assembler's work order opens at tier 1. It makes field braces (2 plate + 2 rod), the tier 2 and 3 delivery part, and relay units (a field brace, 4 wire and a lumen cell), the tier 4 part.
 
 The game saves every two minutes, on each launch, on F5, and when you quit.
 
@@ -38,7 +40,9 @@ Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 
 | How does machine power work? | One grid for the whole site, no cables. Supply is lander + solar + generators; batteries charge from surplus and cover deficits; machines run at the share of power they get. | Space Engineers' conveyor-less power grid, without Stationeers' wiring. Wiring is a fine later upgrade, but the alpha needs power to matter before it needs to be routed. Day and night make solar plus batteries a real decision. |
 | What is the survival pressure? | Suit power, used by the jetpack and the drill, recharged at the lander or any launch pad. Ion storms drain it in the open. Empty power means no jetpack and a slow drill, never death. Night is dark but harmless. | Matches "environmental hostility only, no fail state". Storms make digging in the natural shelter, which ties hazard back to mining. |
 | What are tidal quakes? | A shake and a fissure in open ground near the player, never within 9 m of a machine or near the lander. | The pitch's "the black hole pulls on the planet" made concrete. It is a gift more than a threat: a free look at deep ore, which pulls the player away from home. |
-| How do tiers grow? | Four authored tiers (plate; plate and coil; plus lumen cells; plus containment cores), then the last repeats at 1.5x each time. Each tier adds 100 pack space and 20 suit power. | Deliveries always grow because the black hole always grows. Each authored tier asks for one new production step, the way modded Minecraft tech trees do. |
+| How do tiers grow? | Four authored contracts (10 plate and 10 wire; 10 field braces; 20 braces and 30 wire; 6 relay units and 20 braces), then the last repeats at 1.5x each time. Each tier adds 100 pack space and 20 suit power. | The design doc's chain: ore, ingot, part, delivery part, each delivery part built from the one before, so old lines stay useful. Quantities are scaled down to alpha sessions. |
+| How are machines unlocked? | Work orders paid in parts at the lander, opening by tier. | From the design doc (Satisfactory's milestones paid at the hub, without its separate research). Paying at the lander gives the landing site a reason to stay home base. |
+| Ore names and ratios | Ferrite (iron) and cuprite (copper) smelt 1 to 1 into ingots; plate is 3 ingots to 2, wire 1 ingot to 2. Lumenite stands in for the doc's coal as the fuel ore. | Clean whole ratios, per the doc's cost rules. The save keeps cuprite's old internal id. |
 | How do you see progress? | One containment station per tier joins the ring around the black hole, and the hole's size follows Strain. | The sky is the score, as the pitch asks. |
 | What happens if you fall behind? | Strain rises, storms and quakes come more often and ejecta land more often. No fail screen. | From the design doc: a rougher planet, never a lost game, and more to recover with. |
 | What comes out of the Hollow? | Ore falls (62%) and supply pods (38%). The doc's third type, the timed Shearite anomaly, waits until Shearite is in the game. Sizes are scaled to the alpha's smaller deliveries. | Steve's idea, worked out in the design doc. A reason to leave the base, never a supply line. |
@@ -70,5 +74,5 @@ Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 
 - A proper first-person hand animation; the drill only shakes and spins.
 - Recorded sound and composed music.
 - A map. The compass marks the lander, pads, the latest fissure and ejecta.
-- The design doc's economy (ingots, a fabricator, rods and wire, field braces, work orders, seven ores, Shearite and anomalies, heat below 60 m). The alpha keeps its own simpler recipe chain until Steve has reviewed the doc, since moving to it rewrites every recipe and tier.
+- The rest of the design doc: coal, quartz, titanite, osmite and Shearite, glass and circuits, the foundry and steel, the crusher and aggregate, Shearite anomalies, heat below 60 m, grounding masts and bracing piles, and the Keystone.
 - Co-op. The simulation is kept in plain classes apart from the visuals so it can be added later.

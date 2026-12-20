@@ -13,31 +13,37 @@ var _check_timer := 0.0
 var steps: Array[Dictionary] = [
 	{"text": "Press Q to scan. Ore hidden in the rock nearby lights up through the ground.",
 		"done": func(): return GameState.stats.get("scans", 0) >= 1 or GameState.stats.get("ore_dug", 0) >= 6},
-	{"text": "Dig into a coloured band with the hand drill. Yellow is ferrite ore.",
+	{"text": "Dig into a coloured band with the hand drill. Yellow is ferrite, teal is cuprite.",
 		"done": func(): return GameState.stats.get("ore_dug", 0) >= 6},
 	{"text": "Build a smelter: press 3, scroll to Smelter, place it on level ground.",
 		"done": func(): return _has(Smelter)},
-	{"text": "Press E on the smelter to load ore, then E again to take the ferrite plates.",
-		"done": func(): return GameState.stats.get("goods_made", 0) >= 2},
-	{"text": "Load 10 ferrite plates onto the launch pad with E to send the first delivery.",
+	{"text": "Press E on the smelter to load ore, then E again to take the ingots.",
+		"done": func(): return GameState.stats.get("ingots_made", 0) >= 2},
+	{"text": "Build a fabricator. It turns iron ingots into plate or rod, and copper into wire.",
+		"done": func(): return _has(Fabricator)},
+	{"text": "Make iron plate and copper wire at the fabricator. R on it switches plate and rod.",
+		"done": func(): return GameState.stats.get("parts_made", 0) >= 4},
+	{"text": "Load 10 iron plate and 10 copper wire onto the launch pad with E to send the first delivery.",
 		"done": func(): return GameState.tier >= 1},
-	{"text": "Build a drill rig facing a rock face. It sends ore out of its back.",
+	{"text": "Work orders unlock machines. Pick the drill rig in the build menu, stand by the lander and press U.",
+		"done": func(): return GameState.orders_paid.has(&"drill_rig")},
+	{"text": "Build the drill rig facing a rock face. It sends ore out of its back.",
 		"done": func(): return _has(DrillRig)},
-	{"text": "Run conveyors from the back of the drill rig into the smelter.",
+	{"text": "Run conveyors from the drill rig through a smelter and a fabricator.",
 		"done": func(): return GameState.stats.get("machine_fed", 0) >= 3},
-	{"text": "Build a solar array. Drills and smelters need power beyond the lander's 6 kW.",
+	{"text": "Pay for and build a solar array. Machines need power beyond the lander's 6 kW.",
 		"done": func(): return _has(SolarArray)},
+	{"text": "Unlock and build an assembler. It makes field braces from 2 plate and 2 rod.",
+		"done": func(): return _has(Assembler)},
+	{"text": "Deliver 10 field braces to reach tier 2.",
+		"done": func(): return GameState.tier >= 2},
 	{"text": "Build a battery so the site keeps running through the night.",
 		"done": func(): return _has(Battery)},
-	{"text": "Deliver plates and copper coil (from teal malachite) to reach tier 2.",
-		"done": func(): return GameState.tier >= 2},
 	{"text": "Dig deeper than 12 m for violet lumenite and smelt it into lumen cells.",
 		"done": func(): return GameState.stats.get("lumen_made", 0) >= 1},
 	{"text": "Reach containment tier 3. Lumen generators burn cells for power day and night.",
 		"done": func(): return GameState.tier >= 3},
-	{"text": "Build an assembler. It combines plate, coil and a lumen cell into a containment core.",
-		"done": func(): return _has(Assembler)},
-	{"text": "Make containment cores and deliver them to reach tier 4.",
+	{"text": "Assemble relay units from a field brace, 4 wire and a lumen cell, and deliver them for tier 4.",
 		"done": func(): return GameState.tier >= 4},
 	{"text": "Keep launching to hold Strain down. Watch the compass for anything that falls out of the Hollow.",
 		"done": func(): return false},
@@ -46,7 +52,7 @@ var steps: Array[Dictionary] = [
 
 func _has(kind: GDScript) -> bool:
 	for m in factory.machines:
-		if is_instance_of(m, kind):
+		if m.get_script() == kind:
 			return true
 	return false
 

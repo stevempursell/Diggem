@@ -18,6 +18,7 @@ var kinds := {
 	&"conveyor": Conveyor,
 	&"hopper": Hopper,
 	&"smelter": Smelter,
+	&"fabricator": Fabricator,
 	&"drill": DrillRig,
 	&"launch_pad": LaunchPad,
 	&"solar": SolarArray,
@@ -77,6 +78,8 @@ func ground_height(x: float, z: float, near_y: float) -> Variant:
 func check_placement(def: MachineDef, origin: Vector2i, near_y: float) -> Dictionary:
 	if def.unlock_tier > GameState.tier:
 		return {"ok": false, "y": near_y, "reason": "Unlocks at containment tier %d" % def.unlock_tier}
+	if not GameState.is_unlocked(def):
+		return {"ok": false, "y": near_y, "reason": "Needs its work order. Pay it at the lander with [U]"}
 	var heights: Array[float] = []
 	for x in def.footprint.x:
 		for z in def.footprint.y:

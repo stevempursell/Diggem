@@ -4,8 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-id = &"containment_core"
-display_name = "Containment core"
-color = Color(0.45, 0.95, 1.0, 1)
+id = &"copper_ingot"
+display_name = "Copper ingot"
+color = Color(0.92, 0.52, 0.3, 1)
 is_ore = false
-deliverable = true
+deliverable = false

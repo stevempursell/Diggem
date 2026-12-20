@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = &"malachite_ore"
-display_name = "Malachite ore"
+display_name = "Cuprite ore"
 color = Color(0.16, 0.72, 0.66, 1)
 is_ore = true
 deliverable = false

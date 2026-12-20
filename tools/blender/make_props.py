@@ -225,6 +225,24 @@ def smelter():
     export("smelter")
 
 
+def fabricator():
+    """A press and draw bench: two posts and a ram over a die, a flywheel at the back. Front is +Y."""
+    root = empty("Fabricator")
+    box("Base", (1.85, 1.85, 0.3), (0, 0, 0.15), "grey", 0.04, parent=root)
+    box("Bed", (1.5, 1.4, 0.55), (0, 0, 0.57), "green", 0.05, parent=root)
+    box("Die", (0.8, 0.7, 0.12), (0, 0.1, 0.9), "dark", 0.02, parent=root)
+    for x in (-0.6, 0.6):
+        box(f"Post{x}", (0.22, 0.22, 1.2), (x, 0.1, 1.45), "orange", 0.03, parent=root)
+    box("Beam", (1.5, 0.45, 0.3), (0, 0.1, 2.1), "orange", 0.04, parent=root)
+    box("Ram", (0.6, 0.5, 0.45), (0, 0.1, 1.65), "grey", 0.03, parent=root)
+    box("RamGlow", (0.5, 0.06, 0.08), (0, 0.37, 1.55), "charge", 0.0, parent=root)
+    box("Chute", (0.7, 0.4, 0.2), (0, 0.85, 0.75), "green_dark", 0.02, rot=(-0.3, 0, 0), parent=root)
+    cyl("SpinFlywheel", 0.42, 0.14, (0.35, -0.82, 1.15), "dark", rot=(math.pi / 2, 0, 0), verts=10, parent=root)
+    box("FlySpoke", (0.7, 0.05, 0.1), (0.35, -0.9, 1.15), "orange", 0.0, parent=root)
+    box("Motor", (0.5, 0.4, 0.4), (-0.45, -0.75, 0.95), "green_dark", 0.03, parent=root)
+    export("fabricator")
+
+
 def launch_pad():
     """Square pad two cells across, with a service tower."""
     root = empty("LaunchPad")
@@ -423,7 +441,7 @@ def supply_pod():
     export("supply_pod")
 
 
-ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander, solar_array, lumen_generator, battery, assembler, splitter, sorter, boulder, supply_pod)
+ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, fabricator, launch_pad, rocket, lander, solar_array, lumen_generator, battery, assembler, splitter, sorter, boulder, supply_pod)
 
 if __name__ == "__main__":
     import sys

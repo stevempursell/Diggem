@@ -15,5 +15,7 @@ extends Resource
 ## Delivery tier that has to be reached before it can be built.
 @export var unlock_tier := 0
 @export var hotkey_order := 0
+## Parts paid once at the lander to unlock it (empty: free once its tier is reached).
+@export var work_order: Dictionary = {}
 ## Height of its collision box, in metres.
 @export var collision_height := 1.5

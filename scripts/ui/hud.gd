@@ -180,6 +180,8 @@ WASD move   Shift sprint   Space jump, hold in the air to jetpack
    RMB to cut it one step lower. Fills holes with rock from your pack.
 3 Build: wheel to choose, R to rotate, LMB to place, RMB to take down.
 E use a machine (tip ore in, take goods out, load the launch pad)
+R on a fabricator switches iron between plate and rod
+U in build mode, at the lander: pay the work order for the picked machine
 Q survey scanner: shows ore hidden in the rock around you
 G dump the rock in your pack     F headlamp     F1 this help
 Esc pause and settings     F5 save (it also saves every 2 minutes)
@@ -459,7 +461,11 @@ func _process(_delta: float) -> void:
 			for i in Db.machines.size():
 				var m: MachineDef = Db.machines[i]
 				var mark := ">" if i == player.build_index else " "
-				var lock := "  (tier %d)" % m.unlock_tier if m.unlock_tier > GameState.tier else ""
+				var lock := ""
+				if m.unlock_tier > GameState.tier:
+					lock = "  (tier %d)" % m.unlock_tier
+				elif not GameState.is_unlocked(m):
+					lock = "  (work order)"
 				b.append("%s %s%s" % [mark, m.display_name, lock])
 			var sel: MachineDef = Db.machines[player.build_index]
 			b.append("")

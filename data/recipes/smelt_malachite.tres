@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 input_id = &"malachite_ore"
-input_count = 2
-output_id = &"copper_coil"
+input_count = 1
+output_id = &"copper_ingot"
 output_count = 1
-seconds = 2.5
+seconds = 1.5

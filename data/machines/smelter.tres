@@ -7,11 +7,12 @@
 script = ExtResource("1")
 id = &"smelter"
 display_name = "Smelter"
-description = "Turns ore into plate, coil and cells. Takes input on any side, outputs from the glowing front."
+description = "Melts ore into ingots, and lumenite into lumen cells. Takes input on any side, outputs from the glowing front."
 kind = &"smelter"
 model = ExtResource("2")
 footprint = Vector2i(1, 1)
 cost = { &"ferrite_ore": 8, &"malachite_ore": 4, &"rock": 12 }
 unlock_tier = 0
 hotkey_order = 5
+work_order = {}
 collision_height = 1.8

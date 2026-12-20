@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AssemblyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/assembly_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"field_brace"
+inputs = { &"ferrite_plate": 2, &"iron_rod": 2 }
+output_id = &"field_brace"
+output_count = 1
+seconds = 4.0
