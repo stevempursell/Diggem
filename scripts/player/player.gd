@@ -52,9 +52,11 @@ var _vm_spinners: Array[Node3D] = []
 var _vm_base := Vector3(0.24, -0.25, -0.5)
 var _vm_kick := 0.0
 var _bob := 0.0
-## Cubic metres the drill still has to grind before its next bite (negative = owed).
-var _grind := 0.0
+## Seconds between the drill's small erosion steps.
+const ERODE_STEP := 0.05
 var _grind_fx := 0.0
+var _burst_cool := 0.0
+var _dig_budget := 0.0
 var _bite_timer := 0.0
 var _grade_timer := 0.0
 var _grade_level = null
@@ -413,36 +415,45 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 		return
 	if camera.global_position.distance_to(hit.position) > t.reach or _bite_timer > 0.0:
 		return
+	# The drill wears the rock away a little every step, so the face erodes
+	# smoothly while the trigger is held. Ore and rubble arrive as each cubic
+	# metre of rock comes free.
 	var slow := 3.0 if GameState.suit_power <= 0.0 else 1.0
-	_bite_timer = t.interval
-	# The drill grinds at the tool's rate. Each bite takes out a lump at once,
-	# then the drill has to grind off that much before the next one: sparks
-	# fly the whole time so holding the trigger always shows it working.
-	_grind += t.rate_m3_per_min / 60.0 * t.interval / slow
-	if _grind < 0.0:
-		_grind_fx -= t.interval
-		if _grind_fx <= 0.0:
-			_grind_fx = 0.2
-			Effects.grind(get_parent(), hit.position, hit.normal)
-		return
-	var center: Vector3 = hit.position - hit.normal * t.radius * 0.35
-	var got := Digging.bite(vt, center, t.radius)
+	_bite_timer = ERODE_STEP
+	var center: Vector3 = hit.position - hit.normal * 0.3
+	# Carve only while the tool's rate allows it. Each carve is a light pass
+	# that sinks the surface a few centimetres; a faster tool makes deeper
+	# passes, and a slower one skips steps).
+	_dig_budget = minf(_dig_budget + t.rate_m3_per_min / 60.0 * ERODE_STEP / slow, 0.5)
+	var got := {}
+	Digging.last_volume = 0.0
+	Digging.last_status = Digging.OK
+	if _dig_budget > 0.0:
+		var strength := clampf(0.12 * maxf(1.0, _dig_budget / 0.05), 0.12, 1.0)
+		got = Digging.erode(vt, center, t.radius + 0.2, strength)
+		_dig_budget -= Digging.last_volume
 	if Digging.last_status == Digging.BLOCKED:
 		_bite_timer = 0.6
 		GameState.message.emit("That ground is holding something up. Dig further away.")
 		return
-	_grind = minf(0.0, _grind) - Digging.last_volume
-	if not got.is_empty():
-		Sfx.play("bite", -8.0, randf_range(0.85, 1.2))
 	GameState.suit_power = maxf(0.0, GameState.suit_power - t.power_per_bite * 5.0 * Digging.last_volume)
 	_collect(got)
-	var best := &"rock"
-	var best_n := 0
-	for id in got:
-		if id != &"rock" and got[id] > best_n:
-			best = id
-			best_n = got[id]
-	Effects.dig_burst(get_parent(), hit.position, hit.normal, Db.item_color(best))
+	_grind_fx -= ERODE_STEP
+	if _grind_fx <= 0.0:
+		_grind_fx = 0.15
+		Effects.grind(get_parent(), hit.position, hit.normal)
+	if not got.is_empty():
+		var best := &"rock"
+		var best_n := 0
+		for id in got:
+			if id != &"rock" and got[id] > best_n:
+				best = id
+				best_n = got[id]
+		Sfx.play("bite", -12.0, randf_range(0.85, 1.2))
+		if _burst_cool <= 0.0:
+			_burst_cool = 0.5
+			Effects.dig_burst(get_parent(), hit.position, hit.normal, Db.item_color(best), false)
+	_burst_cool -= ERODE_STEP
 
 
 func _collect(got: Dictionary) -> void:

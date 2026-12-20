@@ -102,7 +102,7 @@ func _ready() -> void:
 		_start("continue")
 	elif _args.has("play"):
 		_start("new")
-	elif _args.has("autotest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip"):
+	elif _args.has("autotest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip") or _args.has("digbench"):
 		_start("memory")
 	else:
 		menus.show_title()
@@ -330,6 +330,8 @@ func _on_world_ready() -> void:
 		_screenshot()
 	elif _args.has("clip"):
 		_clip()
+	elif _args.has("digbench"):
+		_digbench()
 
 
 const TIER_RADIO := {
@@ -452,6 +454,33 @@ func _unhandled_input(event: InputEvent) -> void:
 					GameState.add_item(id, 50)
 
 
+## Measures how fast erosion removes ground at a few strengths (dev tool).
+func _digbench() -> void:
+	await get_tree().create_timer(2.0).timeout
+	var vt := factory.voxel_tool
+	var i := 0
+	for strength in [0.0025, 0.005, 0.01, 0.04]:
+		var p := Vector3(10 + i * 6, 0, 12)
+		i += 1
+		var removed := 0.0
+		var steps := 0
+		var t0 := Time.get_ticks_usec()
+		for k in 600:  # 30 s at 20 steps a second
+			var hit := vt.raycast(p + Vector3(0, 6, 0), Vector3.DOWN, 40.0)
+			if hit == null:
+				print("  no hit at step %d" % k)
+				break
+			var at: Vector3 = Vector3(hit.position) + Vector3(0.5, -0.4, 0.5)
+			Digging.erode(vt, at, 0.9, strength)
+			if k == 599 or k == 0:
+				print("  step %d hit %s" % [k, hit.position])
+			removed += Digging.last_volume
+			steps += 1
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0 / maxf(1, steps)
+		print("strength %.4f: %.1f m3 in 30 s = %.1f m3/min, %.2f ms per step" % [strength, removed, removed * 2.0, ms])
+	get_tree().quit()
+
+
 ## A scripted few seconds of hand drilling, then building, for a video clip.
 func _clip() -> void:
 	player.frozen = false
@@ -465,11 +494,12 @@ func _clip() -> void:
 	player.tool = Player.Tool.DRILL
 	player.auto_fire = true
 	var t := 0.0
-	while t < 6.0:
+	while t < 9.0:
 		await get_tree().process_frame
 		var dt := get_process_delta_time()
 		t += dt
-		player.look_at_angles(deg_to_rad(200.0 + 14.0 * sin(t * 0.6)), deg_to_rad(-38.0 - t * 2.0))
+		# Hold on one spot and drift slowly, like a player boring in.
+		player.look_at_angles(deg_to_rad(200.0 + 4.0 * sin(t * 0.5)), deg_to_rad(-48.0 - t * 0.6))
 	player.auto_fire = false
 	await get_tree().create_timer(0.5).timeout
 	# Build a little line on the flat ground: smelter, then belts toward it.
@@ -674,6 +704,14 @@ func _autotest() -> void:
 	# 9. Ejecta: an ore fall lands, gets dug out and disappears; a supply pod gives parts.
 	var ore := ejecta.launch(20.0, 0.2, "ore")
 	var pod := ejecta.launch(26.0, 0.2, "pod")
+	# launch() gives {} when it finds no clear ground; try a little further out.
+	var tries := 0
+	while (ore.is_empty() or pod.is_empty()) and tries < 6:
+		tries += 1
+		if ore.is_empty():
+			ore = ejecta.launch(20.0 + tries * 6.0, 0.2, "ore")
+		if pod.is_empty():
+			pod = ejecta.launch(26.0 + tries * 6.0, 0.2, "pod")
 	await get_tree().create_timer(1.5).timeout
 	var dug_ej := 0
 	while ejecta.drops.has(ore) and dug_ej < 5000:

@@ -10,7 +10,7 @@ extends RefCounted
 const ORE_PER_M3 := 10
 
 ## Cubic metres of solid ground the last bite removed.
-static var last_volume := 0
+static var last_volume := 0.0
 
 enum { OK, UNLOADED, BLOCKED }
 
@@ -56,6 +56,62 @@ static func bite(vt: VoxelTool, center: Vector3, radius: float, ignore: Object =
 	last_volume = total
 	GameState.terrain_consumed += total
 	return got
+
+
+## Wears terrain away smoothly instead of punching a hole: a partial-strength
+## carve around `center`. The volume removed is measured from how much each
+## voxel's density changed, so it is continuous, and the yield is paid out
+## from running fractions so it stays exact however small the steps are.
+## Sets last_status and last_volume (cubic metres, fractional) like bite().
+static var _frac := {}
+
+static func erode(vt: VoxelTool, center: Vector3, radius: float, strength: float, ignore: Object = null) -> Dictionary:
+	var got := {}
+	var lo := Vector3i((center - Vector3.ONE * (radius + 1.0)).floor())
+	var hi := Vector3i((center + Vector3.ONE * (radius + 1.0)).ceil())
+	last_volume = 0.0
+	if not vt.is_area_editable(AABB(Vector3(lo), Vector3(hi - lo))):
+		last_status = UNLOADED
+		return got
+	if guard.is_valid() and guard.call(center, radius, ignore):
+		last_status = BLOCKED
+		return got
+	last_status = OK
+	# Raise the distance field inside the sphere, most at the middle, so the
+	# surface sinks a little each call. (The library's soft sphere stalls at
+	# the surface layer, so this is done by hand.)
+	vt.channel = VoxelBuffer.CHANNEL_SDF
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			for z in range(lo.z, hi.z + 1):
+				var v := Vector3i(x, y, z)
+				var dist := Vector3(v).distance_to(center)
+				if dist >= radius:
+					continue
+				var old := vt.get_voxel_f(v)
+				if old >= 2.0:
+					continue
+				var w := 1.0 - dist / radius
+				w = w * w * (3.0 - 2.0 * w)
+				var nv := minf(old + strength * w, 2.0)
+				vt.set_voxel_f(v, nv)
+				var d := _occupancy(old) - _occupancy(nv)
+				if d <= 0.0:
+					continue
+				last_volume += d
+				var id := Geology.material_at(Vector3(v))
+				var f: float = _frac.get(id, 0.0) + d * (1.0 if id == &"rock" else float(ORE_PER_M3))
+				var n := int(f)
+				_frac[id] = f - n
+				if n > 0:
+					got[id] = got.get(id, 0) + n
+	GameState.terrain_consumed += last_volume
+	return got
+
+
+## How full a voxel is (0 to 1) from its signed distance in voxels.
+static func _occupancy(sdf: float) -> float:
+	return clampf(0.5 - sdf, 0.0, 1.0)
 
 
 ## Levels a rectangle of ground to height `level`: cuts away everything above
