@@ -6,11 +6,11 @@ shader_type spatial;
 // weathered on open ground, so cliffs and digging reveal veins.
 render_mode diffuse_lambert, specular_disabled;
 
-uniform vec3 rock_top : source_color = vec3(0.56, 0.53, 0.51);
-uniform vec3 rock_dust : source_color = vec3(0.63, 0.52, 0.45);
-uniform vec3 rock_dark : source_color = vec3(0.43, 0.42, 0.45);
-uniform vec3 rock_side : source_color = vec3(0.47, 0.43, 0.50);
-uniform vec3 rock_band : source_color = vec3(0.56, 0.49, 0.50);
+uniform vec3 rock_top : source_color = vec3(0.53, 0.47, 0.41);
+uniform vec3 rock_dust : source_color = vec3(0.6, 0.5, 0.39);
+uniform vec3 rock_dark : source_color = vec3(0.4, 0.37, 0.35);
+uniform vec3 rock_side : source_color = vec3(0.42, 0.38, 0.43);
+uniform vec3 rock_band : source_color = vec3(0.54, 0.45, 0.41);
 uniform vec3 rock_deep : source_color = vec3(0.30, 0.28, 0.36);
 uniform vec3 shadow_tint : source_color = vec3(0.72, 0.68, 0.95);
 uniform float strata_spacing = 2.3;
@@ -66,7 +66,17 @@ void fragment() {
 	float layer = floor((p.y + sway) / strata_spacing);
 	float shade = hash(vec3(layer, 7.0, 3.0));
 	vec3 side = mix(rock_side, rock_band, shade * 0.7);
+	// Some layers run warm ochre, like the sandier beds in the concept's pit walls.
+	side = mix(side, rock_dust * 0.92, step(0.72, shade) * 0.55);
 	side *= 0.9 + 0.1 * step(0.1, strata);
+	// Painterly brushwork: long horizontal streaks and a few dark cracks, so
+	// walls read as painted rock rather than flat polygons.
+	float along = p.x * 0.7 + p.z * 0.7;
+	float streak = vnoise(vec2(along * 0.45, (p.y + sway) * 2.2));
+	side *= 0.86 + 0.24 * streak;
+	// Vertical joints break the layers into blocks, like the concept's cliffs.
+	float joint = vnoise(vec2(along * 0.9, floor((p.y + sway) / strata_spacing) * 3.1));
+	side *= mix(0.7, 1.0, smoothstep(0.04, 0.1, abs(fract(along * 0.22 + joint * 0.6) - 0.5)));
 
 	float up = smoothstep(0.5, 0.82, wn.y);
 	vec3 col = mix(side, top, up);
@@ -86,15 +96,40 @@ void fragment() {
 		float m = mod(d + s.y, b.w);
 		float patch = sin(p.x * pa.x + s.y) * sin(p.z * pa.x * 0.8 - s.y) + 0.3 * sin(p.y * pa.x * 2.0 + s.y);
 		if (m < s.x && patch > pa.y) {
-			vec3 oc = ore_color[i].rgb;
-			// A darker rim at the band's edges keeps veins readable at a distance.
-			float edge = min(m, s.x - m);
-			oc *= mix(0.6, 1.0, smoothstep(0.08, 0.28, edge));
+			// A vein is a stack of stripes, not one colour: its own ore in the
+			// thick layers, thin seams of the other ores' colours between them,
+			// and dark matrix lines, wobbling like brushwork.
+			float t = m / s.x + (vnoise(vec2(p.x * 0.31 + p.z * 0.27, p.y * 0.4)) - 0.5) * 0.22;
+			vec3 own = ore_color[i].rgb;
+			vec3 acc1 = ore_color[(i + 1) % ore_count].rgb;
+			vec3 acc2 = ore_color[(i + 2) % ore_count].rgb;
+			vec3 oc = own;
+			float glow = ore_color[i].a;
+			if (t < 0.1 || t > 0.94) {
+				oc = mix(col, own, 0.35) * 0.7;
+				glow = 0.0;
+			} else if (t < 0.4) {
+				oc = own;
+			} else if (t < 0.5) {
+				oc = acc1 * 1.05;
+				glow = ore_color[(i + 1) % ore_count].a;
+			} else if (t < 0.56) {
+				oc = own * 0.45;
+				glow = 0.0;
+			} else if (t < 0.82) {
+				oc = mix(own, vec3(1.0), 0.12);
+			} else {
+				oc = acc2;
+				glow = ore_color[(i + 2) % ore_count].a;
+			}
+			// Light and dark flecks so it glints like crystal, not one sheen.
+			float fleck = hash(p * 3.7);
+			oc *= 0.82 + 0.3 * fleck;
 			oc *= 0.92 + 0.12 * facet;
 			// Weathered where it lies open to the sky, vivid in walls and fresh cuts.
-			float weather = up * (1.0 - depth) * 0.82;
+			float weather = up * (1.0 - depth) * 0.45;
 			col = mix(oc, col * mix(vec3(1.0), oc * 1.6, 0.35), weather);
-			EMISSION = oc * ore_color[i].a * (1.0 - weather);
+			EMISSION = oc * glow * (1.0 - weather) * 0.6;
 			break;
 		}
 	}
