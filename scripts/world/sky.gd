@@ -58,8 +58,13 @@ func _make_environment() -> void:
 	env.glow_bloom = 0.05
 	env.glow_hdr_threshold = 1.2
 	env.ssao_enabled = true
-	env.ssao_radius = 1.5
-	env.ssao_intensity = 0.8
+	env.ssao_radius = 2.2
+	env.ssao_intensity = 1.6
+	env.ssao_power = 1.4
+	# A touch more saturation and contrast for the painted, punchy look.
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.06
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.12
 	var we := WorldEnvironment.new()
@@ -73,7 +78,12 @@ func _make_environment() -> void:
 	sun.light_energy = calm.sun_energy
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.8
-	sun.directional_shadow_max_distance = 120.0
+	sun.directional_shadow_max_distance = 110.0
+	sun.directional_shadow_split_1 = 0.06
+	sun.directional_shadow_split_2 = 0.18
+	sun.directional_shadow_split_3 = 0.42
+	sun.shadow_blur = 1.5
+	sun.shadow_normal_bias = 1.2
 	add_child(sun)
 
 
