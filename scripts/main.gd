@@ -134,6 +134,8 @@ func _start(mode: String) -> void:
 	if stream:
 		terrain.stream = stream
 	add_child(terrain)
+	if Settings.get("scatter") != false:
+		Scatter.build(terrain)
 	factory = Factory.new()
 	factory.name = "Factory"
 	factory.clock = clock
