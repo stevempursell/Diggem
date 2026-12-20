@@ -61,10 +61,11 @@ func tick(dt: float) -> void:
 		return
 	var got := Digging.bite(factory.voxel_tool, head, BITE_RADIUS, self)
 	if Digging.last_status == Digging.UNLOADED:
-		# Far from the player the rock isn't loaded. Wait rather than bore
-		# through what would read as open air.
+		# The rig keeps its own ground loaded (MachineView), but right after a
+		# load it may not be ready yet. Wait rather than bore through what
+		# would read as open air.
 		spinning = false
-		status = "Idle: too far from you to work"
+		status = "Waiting for the ground to load"
 		return
 	if Digging.last_status == Digging.BLOCKED:
 		spinning = false

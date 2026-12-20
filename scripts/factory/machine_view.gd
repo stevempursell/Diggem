@@ -37,6 +37,14 @@ func _ready() -> void:
 	shape.position.y = machine.def.collision_height * 0.5
 	_body.add_child(shape)
 	add_child(_body)
+	if machine is DrillRig:
+		# Keep the rock around a rig loaded, with collisions for its spoil heap,
+		# so it keeps working when the player is out of draw distance.
+		var keep := VoxelViewer.new()
+		keep.view_distance = 32
+		keep.requires_visuals = false
+		keep.requires_collisions = true
+		add_child(keep)
 
 	if not machine is Conveyor and not machine is LaunchPad and not machine is Hopper and not machine is Splitter:
 		var snd := "smelter_loop" if machine is Smelter else ("drill_loop" if machine is DrillRig else "machine_loop")

@@ -638,6 +638,23 @@ func _autotest() -> void:
 	if not blocked or not unloaded:
 		print("FAIL: dig guard")
 		ok = false
+	# 10b. A rig keeps digging while the player is far beyond draw distance.
+	var home := player.global_position
+	player.frozen = true
+	player.global_position = Vector3(3000, 80, 3000)
+	await get_tree().create_timer(6.0).timeout
+	var mined_before := drill.mined_total
+	drill.travelled = 0.0
+	drill.buffer.clear()
+	drill._timer = 0.0
+	await get_tree().create_timer(3.0).timeout
+	print("rig while away: %s, mined %d -> %d" % [drill.status, mined_before, drill.mined_total])
+	if drill.status.begins_with("Waiting for the ground") or (drill.mined_total == mined_before and drill.travelled == 0.0):
+		print("FAIL: rig stopped when the player left")
+		ok = false
+	player.global_position = home
+	player.frozen = false
+	await get_tree().create_timer(2.0).timeout
 	# 11. Two pads, one delivery: only one tier goes up.
 	var pad2 := factory.place(Db.machine(&"launch_pad"), PAD_ORIGIN + Vector2i(4, 0), 0, 0.0)
 	var tier_before := GameState.tier
