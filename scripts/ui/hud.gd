@@ -13,6 +13,8 @@ var hazards: Hazards
 var factory: Factory
 var clock: DayCycle
 var objectives: Objectives
+var quakes: Quakes
+var lander_pos := Vector3.ZERO
 
 var _tier_label: Label
 var _tier_bar: ProgressBar
@@ -37,6 +39,8 @@ var _clock_label: Label
 var _goal: Label
 var _goal_panel: PanelContainer
 var _saved: Label
+var _compass: Control
+var _font: Font
 
 
 func _ready() -> void:
@@ -108,6 +112,17 @@ func _ready() -> void:
 	_build_panel = _panel(root, Control.PRESET_CENTER_RIGHT, Vector2(-20, 0), Vector2(260, 0))
 	_build_list = _label(_build_panel, "", 14)
 
+	# Top centre: compass.
+	_font = ThemeDB.fallback_font
+	_compass = Control.new()
+	_compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_compass.custom_minimum_size = Vector2(COMPASS_W, 34)
+	_compass.size = Vector2(COMPASS_W, 34)
+	_compass.position = Vector2(-COMPASS_W * 0.5, 22)
+	_compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_compass.draw.connect(_draw_compass)
+	root.add_child(_compass)
+
 	# Centre: crosshair, what you are looking at, messages.
 	_crosshair = Control.new()
 	_crosshair.set_anchors_preset(Control.PRESET_CENTER)
@@ -167,6 +182,70 @@ Every delivery adds a containment station and pushes the black hole back.
 Ion storms drain suit power in the open: get under rock or to the lander.
 Machines share the site's power: solar by day, batteries for the night,
 lumen generators once you reach tier 2."""
+
+
+const COMPASS_W := 560.0
+const COMPASS_SPAN := PI * 0.5  # degrees shown either side of straight ahead
+
+
+func _bearing(v: Vector3) -> float:
+	return atan2(v.x, -v.z)
+
+
+func _draw_compass() -> void:
+	if player == null:
+		return
+	var c := _compass
+	var w := COMPASS_W
+	var mid := w * 0.5
+	c.draw_rect(Rect2(0, 0, w, 26), Color(0.05, 0.06, 0.07, 0.55))
+	var heading := -player.rotation.y
+	var to_x := func(b: float) -> float:
+		return mid + wrapf(b - heading, -PI, PI) / COMPASS_SPAN * mid
+	var names := {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}
+	for deg in range(0, 360, 15):
+		var x: float = to_x.call(deg_to_rad(deg))
+		if x < 4 or x > w - 4:
+			continue
+		if names.has(deg):
+			var t: String = names[deg]
+			var fs := 15 if t.length() == 1 else 12
+			var col := ACCENT if deg == 0 else TEXT
+			var tw := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			c.draw_string(_font, Vector2(x - tw * 0.5, 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		else:
+			c.draw_line(Vector2(x, 18), Vector2(x, 24), Color(1, 1, 1, 0.35), 1.0)
+	var here := player.global_position
+	var marks: Array = [[lander_pos, Color(0.4, 0.9, 1.0), "Lander"]]
+	if factory:
+		for m in factory.machines:
+			if m is LaunchPad:
+				marks.append([m.center(), ACCENT, "Pad"])
+	if quakes and quakes._marker_time > 0.0:
+		marks.append([quakes.last_fissure, Color(1.0, 0.75, 0.4), "Fissure"])
+	marks.append([here + SkyRig.HOLE_DIR * 1000.0, Color(0.8, 0.55, 1.0), ""])
+	var used: Array[Rect2] = []
+	for mk in marks:
+		var p: Vector3 = mk[0]
+		var d := Vector2(p.x - here.x, p.z - here.z).length()
+		if d < 4.0:
+			continue
+		var raw: float = to_x.call(_bearing(p - here))
+		var x := clampf(raw, 6, w - 6)
+		var col: Color = mk[1]
+		if raw != x:
+			col.a = 0.45
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 5, 26), Vector2(x + 5, 26), Vector2(x, 31)]), col)
+		if mk[2] != "" and raw == x:
+			var label := "%s %d m" % [mk[2], int(d)]
+			var lw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			var r := Rect2(x - lw * 0.5 - 3, 34, lw + 6, 13)
+			for u in used:
+				if u.intersects(r):
+					r.position.y = u.position.y + 13
+			used.append(r)
+			c.draw_string(_font, Vector2(r.position.x + 3, r.position.y + 10), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+	c.draw_line(Vector2(mid, 0), Vector2(mid, 6), Color(1, 1, 1, 0.8), 2.0)
 
 
 func flash_saved() -> void:
@@ -314,6 +393,7 @@ func _process(_delta: float) -> void:
 		_grid_bar.value = factory.power_ratio
 	if objectives:
 		_goal.text = objectives.current()
+	_compass.queue_redraw()
 
 	var lines: Array[String] = ["PACK  %d / %d" % [GameState.pack_total(), GameState.pack_capacity()]]
 	var ids := GameState.inventory.keys()

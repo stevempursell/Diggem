@@ -20,6 +20,7 @@ extends Node3D
 ##   --quake            set off a tidal quake as soon as the world is ready
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
+##   --uitest           headless: title, new game, pause, quit to title, continue
 ##   --autotest         headless check of digging and the factory; prints results
 ##   --savetest=write|check   headless save round trip in its own slot (run write, then check)
 ## Keys: Esc pause, F5 quicksave, F1 controls.
@@ -47,6 +48,7 @@ var _saving := false
 var _save_enabled := false
 var _pending_load := {}
 var _autosave_left := AUTOSAVE_SECONDS
+static var uitest_stage := 0
 var _fps_timer := 0.0
 var _fps_total := 0.0
 var _fps_samples: Array[float] = []
@@ -73,6 +75,18 @@ func _ready() -> void:
 	menus.quit_to_title.connect(_quit_to_title)
 	menus.quit_game.connect(_quit)
 
+	if _args.has("uitest"):
+		SaveGame.slot = "uitest"
+		if uitest_stage == 0:
+			SaveGame.wipe()
+		menus.show_title()
+		await get_tree().process_frame
+		print("uitest stage %d: title open %s, save exists %s" % [uitest_stage, menus.is_open(), SaveGame.exists()])
+		if uitest_stage == 0:
+			menus.close(); menus.new_game.emit()
+		else:
+			menus.close(); menus.continue_game.emit()
+		return
 	if _args.has("title"):
 		menus.show_title()
 		if _args.has("shot"):
@@ -174,6 +188,8 @@ func _start(mode: String) -> void:
 	hud.factory = factory
 	hud.clock = clock
 	hud.objectives = objectives
+	hud.quakes = quakes
+	hud.lander_pos = LANDER_POS
 	add_child(hud)
 	if _args.has("nohud"):
 		hud.visible = false
@@ -258,7 +274,9 @@ func _on_world_ready() -> void:
 	hud.hide_loading()
 	if _save_enabled:
 		save_now(true)
-	if _args.has("savetest"):
+	if _args.has("uitest"):
+		_uitest()
+	elif _args.has("savetest"):
 		_savetest()
 	elif _args.has("autotest"):
 		_autotest()
@@ -315,6 +333,7 @@ func _save_and_wait() -> void:
 	while not tracker.is_complete() and waited < 300:
 		await get_tree().process_frame
 		waited += 1
+	_saving = false
 
 
 func _notification(what: int) -> void:
@@ -521,3 +540,28 @@ func _fps_log(delta: float) -> void:
 		print("FPS min %d avg %d on %s" % [lo, _fps_samples.reduce(func(a, b): return a + b, 0.0) / maxf(1, _fps_samples.size()),
 			RenderingServer.get_video_adapter_name()])
 		get_tree().quit()
+
+
+func _uitest() -> void:
+	await get_tree().physics_frame
+	if uitest_stage == 0:
+		Digging.bite(factory.voxel_tool, SAVETEST_HOLE, 2.0)
+		GameState.add_item(&"copper_coil", 7)
+		await get_tree().create_timer(0.5).timeout
+		_pause()
+		print("uitest paused %s, pause menu open %s" % [get_tree().paused, menus.is_open()])
+		if not get_tree().paused or not menus.is_open():
+			print("UITEST FAILED: pause")
+			get_tree().quit(1)
+			return
+		uitest_stage = 1
+		menus.quit_to_title.emit()
+		return
+	var hole := factory.voxel_tool.get_voxel_f(SAVETEST_HOLE)
+	var ok := GameState.count(&"copper_coil") == 7 and hole > 0.0 and not get_tree().paused
+	print("uitest continued: coil %d, hole %.2f, paused %s, pad %s" % [GameState.count(&"copper_coil"), hole,
+		get_tree().paused, factory.machine_at(PAD_ORIGIN) != null])
+	if factory.machine_at(PAD_ORIGIN) == null:
+		ok = false
+	print("UITEST ", "PASSED" if ok else "FAILED")
+	get_tree().quit(0 if ok else 1)
