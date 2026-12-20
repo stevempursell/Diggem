@@ -17,6 +17,7 @@ extends Node3D
 ##   --run=SECONDS      let the factory run this long before the screenshot
 ##   --nohud            hide the HUD (for title art)
 ##   --title            show the title screen in a screenshot
+##   --scan             send a scanner ping as soon as the world is ready
 ##   --quake            set off a tidal quake as soon as the world is ready
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
@@ -172,6 +173,12 @@ func _start(mode: String) -> void:
 		hazards.time_left = 999.0
 		hazards.intensity = 1.0
 
+	var scanner := Scanner.new()
+	scanner.player = player
+	scanner.vt = factory.voxel_tool
+	add_child(scanner)
+	player.scanner = scanner
+
 	quakes = Quakes.new()
 	quakes.player = player
 	quakes.factory = factory
@@ -264,6 +271,8 @@ func _on_world_ready() -> void:
 			factory.place(m, spots[i], 2, 0.0)
 			i += 1
 	player.frozen = false
+	if _args.has("scan"):
+		player.scanner.ping()
 	if _args.has("quake"):
 		var at := quakes.quake()
 		if _args.has("shot") and at != Vector3.INF:

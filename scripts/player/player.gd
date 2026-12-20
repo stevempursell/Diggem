@@ -28,6 +28,7 @@ var vt: VoxelTool
 var hazards: Hazards
 var lander_pos := Vector3.ZERO
 var clock: DayCycle
+var scanner: Scanner
 var frozen := true
 
 var camera: Camera3D
@@ -184,6 +185,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				MOUSE_BUTTON_RIGHT: _try_remove()
 				MOUSE_BUTTON_WHEEL_UP: _cycle_build(-1)
 				MOUSE_BUTTON_WHEEL_DOWN: _cycle_build(1)
+	elif event.is_action_pressed("scan") and scanner:
+		if not scanner.ping():
+			Sfx.play("deny", -10.0)
 	elif event.is_action_pressed("headlamp"):
 		headlamp.visible = not headlamp.visible
 		Sfx.play("ui", -8.0, 1.4 if headlamp.visible else 0.9)
@@ -352,7 +356,7 @@ func _update_aim_info(hit: Dictionary) -> void:
 
 func _use_drill(delta: float, hit: Dictionary) -> void:
 	var t := GameState.hand_tool()
-	tool_hint = "%s   [LMB] drill   [G] dump rock" % t.display_name
+	tool_hint = "%s   [LMB] drill   [Q] scan   [G] dump rock" % t.display_name
 	_bite_timer -= delta
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return

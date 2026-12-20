@@ -179,6 +179,7 @@ WASD move   Shift sprint   Space jump, hold in the air to jetpack
    RMB to cut it one step lower. Fills holes with rock from your pack.
 3 Build: wheel to choose, R to rotate, LMB to place, RMB to take down.
 E use a machine (tip ore in, take goods out, load the launch pad)
+Q survey scanner: shows ore hidden in the rock around you
 G dump the rock in your pack     F headlamp     F1 this help
 Esc pause and settings     F5 save (it also saves every 2 minutes)
 

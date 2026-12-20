@@ -110,6 +110,7 @@ func _build_all() -> void:
 	streams["message"] = _to_stream(_chime([660.0, 880.0], 0.07, 0.5), false)
 	streams["step"] = _to_stream(_step(), false)
 	streams["radio"] = _to_stream(_radio(), false)
+	streams["scan"] = _to_stream(_scan(), false)
 
 
 func _to_stream(data: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
@@ -279,6 +280,21 @@ func _chime(notes: Array, gap: float, dur: float) -> PackedFloat32Array:
 			var t := float(i - start) / RATE
 			a[i] += (sin(TAU * notes[n] * t) + 0.3 * sin(TAU * notes[n] * 2.0 * t)) * 0.22 * exp(-t * 3.0)
 	return a
+
+
+## A rising sonar sweep with a soft echo.
+func _scan() -> PackedFloat32Array:
+	var d := _buf(1.1)
+	var ph := 0.0
+	for i in d.size():
+		var t := float(i) / RATE
+		var f := lerpf(300.0, 1400.0, minf(t / 0.35, 1.0))
+		ph += TAU * f / RATE
+		var env := minf(t / 0.02, 1.0) * exp(-t * 3.2)
+		d[i] = (sin(ph) * 0.5 + sin(ph * 2.01) * 0.15) * env * 0.35
+		if i > 0.18 * RATE:
+			d[i] += d[i - int(0.18 * RATE)] * 0.35
+	return d
 
 
 ## Two short squelch clicks and a carrier blip, like a radio keying up.
