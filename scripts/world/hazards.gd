@@ -22,6 +22,11 @@ var _flash := 0.0
 var _flash_timer := 2.0
 var _bolt: MeshInstance3D
 var _bolt_mat: StandardMaterial3D
+## The storm's funnel, out on the horizon. It shows as a storm approaches.
+var _funnel: MeshInstance3D
+var _funnel_mat: ShaderMaterial
+const FUNNEL_DIR := Vector3(-0.9, 0.0, -0.32)
+const FUNNEL_DISTANCE := 420.0
 var _wind: CPUParticles3D
 
 var storm := {
@@ -51,6 +56,7 @@ func _ready() -> void:
 	_bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_bolt.visible = false
 	add_child(_bolt)
+	_make_funnel()
 
 	_wind = CPUParticles3D.new()
 	_wind.amount = 300
@@ -148,9 +154,33 @@ func _apply_look(delta: float) -> void:
 		_wind_snd.stop()
 
 	var cam := get_viewport().get_camera_3d()
+	_funnel.visible = t > 0.01
+	_funnel_mat.set_shader_parameter("amount", smoothstep(0.0, 0.6, t))
+	if cam:
+		_funnel.global_position = Vector3(cam.global_position.x, 0, cam.global_position.z) \
+			+ FUNNEL_DIR.normalized() * FUNNEL_DISTANCE + Vector3(0, 130, 0)
 	_wind.emitting = t > 0.5
 	if cam:
 		_wind.global_position = cam.global_position + Vector3(-12, 2, -4)
+
+
+func _make_funnel() -> void:
+	var cm := CylinderMesh.new()
+	cm.top_radius = 75.0
+	cm.bottom_radius = 7.0
+	cm.height = 300.0
+	cm.radial_segments = 32
+	cm.rings = 24
+	cm.cap_top = false
+	cm.cap_bottom = false
+	_funnel_mat = ShaderMaterial.new()
+	_funnel_mat.shader = load("res://shaders/storm_funnel.gdshader")
+	_funnel = MeshInstance3D.new()
+	_funnel.mesh = cm
+	_funnel.material_override = _funnel_mat
+	_funnel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_funnel.visible = false
+	add_child(_funnel)
 
 
 ## A jagged bolt somewhere out on the horizon.
@@ -159,7 +189,8 @@ func _strike() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var a := randf() * TAU
+	# Most bolts fall around the funnel; some anywhere on the horizon.
+	var a := atan2(FUNNEL_DIR.z, FUNNEL_DIR.x) + randf_range(-0.5, 0.5) if randf() < 0.6 else randf() * TAU
 	var base := cam.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(60, 140)
 	base.y = cam.global_position.y - 10.0
 	var im := ImmediateMesh.new()

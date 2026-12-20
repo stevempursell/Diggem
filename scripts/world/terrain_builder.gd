@@ -10,6 +10,8 @@ const VIEW_DISTANCE := 160
 const MAX_VIEW_DISTANCE := 256
 const SPAWN_FLAT_RADIUS := 16.0
 const SPAWN_BLEND := 40.0
+## Height of each step of the quarry wall east of the landing site.
+const WALL_STEP := 9.0
 
 
 static func build(seed: int = 1337) -> VoxelTerrain:
@@ -67,7 +69,11 @@ static func _make_generator(seed: int) -> VoxelGeneratorGraph:
 	var k := "clamp((sqrt(x*x + z*z) - %.1f) / %.1f, 0.0, 1.0)" % [SPAWN_FLAT_RADIUS, SPAWN_BLEND]
 	var h := "(hills * 26.0 + ridges * 9.0 + 4.0)"
 	var terraced := "lerp(%s, stepify(%s, 5.0), 0.6)" % [h, h]
-	f.set_node_param(expr, 0, "y - %s * (%s + rough * 3.5)" % [k, terraced])
+	# A two-step quarry wall just east of the landing site, so the first thing
+	# you see is a tall cut face with ore veins running across it.
+	var span := "clamp((44.0 - abs(z - 4.0)) / 10.0, 0.0, 1.0) * clamp((80.0 - x) / 12.0, 0.0, 1.0)"
+	var wall := "(%.1f * clamp((x - 27.0) / 2.5, 0.0, 1.0) + %.1f * clamp((x - 36.0) / 2.5, 0.0, 1.0) + rough * 1.6 * clamp((x - 26.0) / 4.0, 0.0, 1.0)) * %s" % [WALL_STEP, WALL_STEP, span]
+	f.set_node_param(expr, 0, "y - %s * (%s + rough * 3.5) - %s" % [k, terraced, wall])
 	f.set_expression_node_inputs(expr, PackedStringArray(["x", "y", "z", "hills", "ridges", "rough"]))
 	f.add_connection(x, 0, expr, 0)
 	f.add_connection(y, 0, expr, 1)

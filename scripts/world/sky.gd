@@ -4,9 +4,9 @@ extends Node3D
 ## The black hole hangs at a fixed direction and follows the camera like a
 ## skybox, so it is always the same size on screen for a given GameState size.
 
-const HOLE_DIR := Vector3(-0.35, 0.42, -0.84)
+const HOLE_DIR := Vector3(-0.35, 0.33, -0.84)
 const HOLE_DISTANCE := 900.0
-const HOLE_RADIUS := 52.0
+const HOLE_RADIUS := 72.0
 
 var env: Environment
 var sun: DirectionalLight3D
@@ -187,8 +187,8 @@ func _rebuild_stations(count: int) -> void:
 func _beam(a: Vector3, b: Vector3, m: Material) -> void:
 	var beam := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.7
-	cm.bottom_radius = 0.7
+	cm.top_radius = 1.6
+	cm.bottom_radius = 1.6
 	cm.height = a.distance_to(b)
 	cm.radial_segments = 5
 	cm.rings = 1
