@@ -46,6 +46,39 @@ float vnoise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+vec3 hash3(vec3 p) {
+	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+	return fract(sin(p) * 43758.5453);
+}
+
+// Broken rock: the surface is cut into angular blocks. Returns each block's
+// own random lean in xyz and the distance to the nearest crack in w.
+vec4 blocks(vec3 q) {
+	vec3 i = floor(q);
+	vec3 f = fract(q);
+	float d1 = 9.0;
+	float d2 = 9.0;
+	vec3 id = vec3(0.0);
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			for (int z = -1; z <= 1; z++) {
+				vec3 g = vec3(float(x), float(y), float(z));
+				vec3 o = hash3(i + g);
+				vec3 r = g + o - f;
+				float d = dot(r, r);
+				if (d < d1) {
+					d2 = d1;
+					d1 = d;
+					id = o;
+				} else if (d < d2) {
+					d2 = d;
+				}
+			}
+		}
+	}
+	return vec4(id - 0.5, sqrt(d2) - sqrt(d1));
+}
+
 void fragment() {
 	vec3 n_view = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	NORMAL = n_view;
@@ -69,11 +102,7 @@ void fragment() {
 	// Some layers run warm ochre, like the sandier beds in the concept's pit walls.
 	side = mix(side, rock_dust * 0.92, step(0.72, shade) * 0.55);
 	side *= 0.9 + 0.1 * step(0.1, strata);
-	// Painterly brushwork: long horizontal streaks and a few dark cracks, so
-	// walls read as painted rock rather than flat polygons.
 	float along = p.x * 0.7 + p.z * 0.7;
-	float streak = vnoise(vec2(along * 0.45, (p.y + sway) * 2.2));
-	side *= 0.86 + 0.24 * streak;
 	// Vertical joints break the layers into blocks, like the concept's cliffs.
 	float joint = vnoise(vec2(along * 0.9, floor((p.y + sway) / strata_spacing) * 3.1));
 	side *= mix(0.7, 1.0, smoothstep(0.04, 0.1, abs(fract(along * 0.22 + joint * 0.6) - 0.5)));
@@ -107,6 +136,24 @@ void fragment() {
 			EMISSION = oc * glint * (0.3 + ore_color[i].a);
 			break;
 		}
+	}
+	// Carved relief, fading with distance so far ground stays calm. Blocks are
+	// slabs: wide and low, like bedded rock. Each leans its own way, so the sun
+	// picks the faces apart, and the cracks between them sit in shadow.
+	float near = 1.0 - smoothstep(22.0, 55.0, length(VERTEX));
+	if (near > 0.0) {
+		float wall = 1.0 - up;
+		vec4 bl = blocks((p + vec3(0.0, sway, 0.0)) * vec3(0.6, 1.5, 0.6));
+		// Walls are blocky and fractured; open ground is worn almost smooth,
+		// with only a slight lean to each slab and hairline cracks.
+		float k = near * mix(0.22, 1.0, wall);
+		vec3 rn = wn + bl.xyz * 0.5 * k;
+		// Bedding ledges on walls: each layer has a lit shoulder and an undercut.
+		rn.y += wall * near * (smoothstep(0.78, 1.0, strata) * 0.8 - (1.0 - smoothstep(0.0, 0.1, strata)) * 0.7);
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(rn), 0.0)).xyz);
+		float crack = smoothstep(0.0, mix(0.025, 0.06, wall), bl.w);
+		col *= mix(1.0, mix(mix(0.8, 0.5, wall), 1.0, crack), near);
+		col *= 1.0 + bl.x * 0.14 * k;
 	}
 	ALBEDO = col;
 	ROUGHNESS = 1.0;

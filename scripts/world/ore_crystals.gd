@@ -11,7 +11,7 @@ const RADIUS := 44.0
 ## Voxel reads allowed per frame, so walking about never hitches.
 const BUDGET := 2500
 ## Share of exposed ore voxels that get a cluster.
-const DENSITY := 0.9
+const DENSITY := 0.6
 
 var vt: VoxelTool
 var target: Node3D
@@ -158,7 +158,7 @@ func _scan_some(budget: int) -> int:
 		_scan.ids.append(String(id))
 		# Half of them get a smaller neighbour beside them, so veins look crusted.
 		var h2 := _hash(v + Vector3i(17, 5, 29))
-		if h2 < 0.55:
+		if h2 < 0.35:
 			var side := nrm.cross(Vector3(0.3, 0.9, 0.2)).normalized().rotated(nrm, h2 * 40.0)
 			_scan.found.append(root + side * lerpf(0.3, 0.55, h2))
 			_scan.normals.append((nrm + side * 0.4).normalized())
