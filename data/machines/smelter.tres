@@ -13,5 +13,5 @@ model = ExtResource("2")
 footprint = Vector2i(1, 1)
 cost = { &"ferrite_ore": 8, &"malachite_ore": 4, &"rock": 12 }
 unlock_tier = 0
-hotkey_order = 3
+hotkey_order = 5
 collision_height = 1.8

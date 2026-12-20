@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MachineDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/sorter.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"sorter"
+display_name = "Sorter"
+description = "Sends one chosen item out of the front and everything else out of the sides. Press E on it to change the item."
+kind = &"sorter"
+model = ExtResource("2")
+footprint = Vector2i(1, 1)
+cost = { &"ferrite_plate": 2, &"copper_coil": 1 }
+unlock_tier = 1
+hotkey_order = 3
+collision_height = 1.6

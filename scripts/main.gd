@@ -482,6 +482,37 @@ func _autotest() -> void:
 	if not asm.outputs.has(&"containment_core") and GameState.stats.get("cores_made", 0) == 0:
 		print("FAIL: assembler made no cores")
 		ok = false
+	# 5. Sorter and splitter: feed mixed ore in at the back, count what comes out each side.
+	var hop := Db.machine(&"hopper")
+	var sorter: Sorter = factory.place(Db.machine(&"sorter"), Vector2i(6, 9), 1, 0.0)
+	var outs := {}
+	for c in [Vector2i(7, 9), Vector2i(6, 8), Vector2i(6, 10)]:
+		outs[c] = factory.place(hop, c, 0, 0.0)
+	var splitter: Splitter = factory.place(Db.machine(&"splitter"), Vector2i(-6, 9), 1, 0.0)
+	var souts := {}
+	for c in [Vector2i(-5, 9), Vector2i(-6, 8), Vector2i(-6, 10)]:
+		souts[c] = factory.place(hop, c, 0, 0.0)
+	for i in 8:
+		var it := &"ferrite_ore" if i % 2 == 0 else &"malachite_ore"
+		while not sorter.accept(it, Vector2i(5, 9)):
+			await get_tree().physics_frame
+	for i in 6:
+		while not splitter.accept(&"rock", Vector2i(-7, 9)):
+			await get_tree().physics_frame
+	await get_tree().create_timer(1.5).timeout
+	var front: Hopper = outs[Vector2i(7, 9)]
+	var sides: int = outs[Vector2i(6, 8)].contents.get(&"malachite_ore", 0) + outs[Vector2i(6, 10)].contents.get(&"malachite_ore", 0)
+	print("sorter: front %s, sides %d malachite" % [front.contents, sides])
+	var counts := []
+	for c in souts:
+		counts.append(souts[c].contents.get(&"rock", 0))
+	print("splitter outputs: ", counts)
+	if front.contents.get(&"ferrite_ore", 0) != 4 or front.contents.has(&"malachite_ore") or sides != 4:
+		print("FAIL: sorter misrouted")
+		ok = false
+	if counts != [2, 2, 2]:
+		print("FAIL: splitter uneven")
+		ok = false
 	print("AUTOTEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)
 

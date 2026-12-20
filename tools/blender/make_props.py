@@ -337,7 +337,43 @@ def assembler():
     export("assembler")
 
 
-ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander, solar_array, lumen_generator, battery, assembler)
+def _belt_hub(name):
+    root = empty(name)
+    box("Base", (1.6, 1.6, 0.3), (0, 0, 0.15), "grey", 0.03, parent=root)
+    box("Belt", (0.8, 1.9, 0.08), (0, 0, 0.42), "dark", 0.01, parent=root)
+    box("BeltX", (1.9, 0.8, 0.08), (0, 0, 0.42), "dark", 0.01, parent=root)
+    return root
+
+
+def splitter():
+    """Belt cross that takes items in at the back (-Y) and deals them out front, left and right."""
+    root = _belt_hub("Splitter")
+    box("Hub", (0.7, 0.7, 0.5), (0, 0, 0.7), "orange", 0.05, parent=root)
+    spin = empty("SpinUpRotor", (0, 0, 1.0))
+    spin.parent = root
+    for i in range(3):
+        a = i * math.tau / 3
+        box(f"Paddle{i}", (0.5, 0.1, 0.18), (math.cos(a) * 0.25, math.sin(a) * 0.25, 0), "grey_light", 0.01, rot=(0, 0, a), parent=spin)
+    for name, loc, rot in (("ArrowF", (0, 0.75, 0.47), 0), ("ArrowL", (-0.75, 0, 0.47), math.pi / 2), ("ArrowR", (0.75, 0, 0.47), -math.pi / 2)):
+        box(name, (0.16, 0.3, 0.01), loc, "yellow", 0.0, rot=(0, 0, rot), parent=root)
+    export("splitter")
+
+
+def sorter():
+    """Belt cross with a scanner arch: the filtered item goes out the front, the rest out the sides."""
+    root = _belt_hub("Sorter")
+    for x in (-0.55, 0.55):
+        box(f"Post{x}", (0.14, 0.14, 1.1), (x, -0.3, 0.95), "green", 0.02, parent=root)
+    box("Arch", (1.3, 0.22, 0.22), (0, -0.3, 1.5), "green", 0.03, parent=root)
+    box("Scanner", (0.5, 0.3, 0.18), (0, -0.3, 1.32), "dark", 0.02, parent=root)
+    box("Lens", (0.3, 0.05, 0.08), (0, -0.14, 1.3), "lamp", 0.0, parent=root)
+    box("ArrowF", (0.16, 0.3, 0.01), (0, 0.75, 0.47), "charge", 0.0, parent=root)
+    for name, loc, rot in (("ArrowL", (-0.75, 0, 0.47), math.pi / 2), ("ArrowR", (0.75, 0, 0.47), -math.pi / 2)):
+        box(name, (0.16, 0.3, 0.01), loc, "orange", 0.0, rot=(0, 0, rot), parent=root)
+    export("sorter")
+
+
+ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander, solar_array, lumen_generator, battery, assembler, splitter, sorter)
 
 if __name__ == "__main__":
     import sys

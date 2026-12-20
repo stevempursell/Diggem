@@ -14,6 +14,8 @@ var _last_bite_seen: Array = []
 var _spin_speed := 0.0
 var _hum: AudioStreamPlayer3D
 var _last_pad_state := -1
+var _filter_lamp: MeshInstance3D
+var _held_mesh: MeshInstance3D
 
 
 func _ready() -> void:
@@ -36,12 +38,31 @@ func _ready() -> void:
 	_body.add_child(shape)
 	add_child(_body)
 
-	if not machine is Conveyor and not machine is LaunchPad and not machine is Hopper:
+	if not machine is Conveyor and not machine is LaunchPad and not machine is Hopper and not machine is Splitter:
 		var snd := "smelter_loop" if machine is Smelter else ("drill_loop" if machine is DrillRig else "machine_loop")
 		_hum = Sfx.loop_player(snd, self, -16.0 if machine is DrillRig else -12.0)
 		if machine is DrillRig:
 			_hum.pitch_scale = 0.55
 		_hum.position.y = 1.0
+
+	if machine is Splitter:
+		_held_mesh = MeshInstance3D.new()
+		var hm := PrismMesh.new()
+		hm.size = Vector3(0.36, 0.28, 0.32)
+		_held_mesh.mesh = hm
+		_held_mesh.position.y = 0.62
+		_held_mesh.visible = false
+		add_child(_held_mesh)
+	if machine is Sorter:
+		_filter_lamp = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.32
+		sm.radial_segments = 8
+		sm.rings = 4
+		_filter_lamp.mesh = sm
+		_filter_lamp.position = Vector3(0, 1.78, 0.3)
+		add_child(_filter_lamp)
 
 	if machine is Conveyor:
 		_item_mesh = MeshInstance3D.new()
@@ -116,6 +137,20 @@ func _process(delta: float) -> void:
 		if _item_mesh.visible:
 			_item_mesh.global_position = c.item_position()
 			_item_mesh.material_override = _item_material(c.item)
+
+	if _held_mesh:
+		var sp := machine as Splitter
+		_held_mesh.visible = sp.item != &""
+		if _held_mesh.visible:
+			_held_mesh.material_override = _item_material(sp.item)
+	if _filter_lamp:
+		var so := machine as Sorter
+		var m := _item_material(so.filter) as StandardMaterial3D
+		if not m.emission_enabled:
+			m.emission_enabled = true
+			m.emission = m.albedo_color
+			m.emission_energy_multiplier = 1.5
+		_filter_lamp.material_override = m
 
 	if machine is DrillRig:
 		var d := machine as DrillRig

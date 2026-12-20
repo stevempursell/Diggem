@@ -13,5 +13,5 @@ model = ExtResource("2")
 footprint = Vector2i(1, 1)
 cost = { &"ferrite_plate": 5, &"copper_coil": 6 }
 unlock_tier = 1
-hotkey_order = 7
+hotkey_order = 9
 collision_height = 1.5

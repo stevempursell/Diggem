@@ -24,6 +24,8 @@ var kinds := {
 	&"generator": LumenGenerator,
 	&"battery": Battery,
 	&"assembler": Assembler,
+	&"splitter": Splitter,
+	&"sorter": Sorter,
 }
 
 var terrain: VoxelTerrain
