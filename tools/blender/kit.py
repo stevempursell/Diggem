@@ -24,20 +24,20 @@ OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 
 # name: (colour, roughness, metallic)
 PALETTE = {
-    "green": ((0.20, 0.44, 0.21), 0.82, 0.0),
-    "green_dark": ((0.11, 0.25, 0.13), 0.82, 0.0),
-    "orange": ((0.88, 0.34, 0.06), 0.8, 0.0),
-    "orange_dark": ((0.55, 0.18, 0.04), 0.82, 0.0),
-    "steel": ((0.40, 0.42, 0.45), 0.6, 0.45),
-    "steel_light": ((0.66, 0.68, 0.70), 0.5, 0.5),
+    "green": ((0.10, 0.23, 0.08), 0.82, 0.0),
+    "green_dark": ((0.05, 0.11, 0.045), 0.82, 0.0),
+    "orange": ((0.78, 0.18, 0.02), 0.8, 0.0),
+    "orange_dark": ((0.40, 0.08, 0.012), 0.82, 0.0),
+    "steel": ((0.20, 0.21, 0.22), 0.6, 0.35),
+    "steel_light": ((0.46, 0.47, 0.48), 0.5, 0.5),
     "dark": ((0.055, 0.06, 0.07), 0.6, 0.2),
     "rubber": ((0.03, 0.03, 0.035), 0.9, 0.0),
-    "yellow": ((0.96, 0.68, 0.10), 0.8, 0.0),
+    "yellow": ((0.88, 0.56, 0.03), 0.8, 0.0),
     "white": ((0.82, 0.82, 0.80), 0.6, 0.0),
     "glass": ((0.12, 0.42, 0.50), 0.1, 0.2),
     "panel": ((0.05, 0.10, 0.26), 0.25, 0.4),
     "dark_rock": ((0.15, 0.13, 0.15), 0.9, 0.0),
-    "glove": ((0.30, 0.31, 0.33), 0.8, 0.0),
+    "glove": ((0.10, 0.105, 0.11), 0.8, 0.0),
     "brick": ((0.22, 0.10, 0.07), 0.9, 0.0),
 }
 EMISSIVE = {
@@ -51,6 +51,7 @@ EMISSIVE = {
     "crystal": ((1.0, 1.0, 1.0), 2.0),
 }
 _materials = {}
+WEATHER_LIFT = 1.1
 
 
 def mat(name):
@@ -68,6 +69,9 @@ def mat(name):
         bsdf.inputs["Roughness"].default_value = 0.5
     else:
         color, rough, metal = PALETTE[name]
+        # Weathering vertex colours multiply the base colour down by about
+        # 0.85 on average, so paint goes on a little brighter to make up.
+        color = tuple(min(c * WEATHER_LIFT, 1.0) for c in color)
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
         bsdf.inputs["Roughness"].default_value = rough
         bsdf.inputs["Metallic"].default_value = metal
@@ -351,7 +355,53 @@ def finish_model(root, keep_separate=("Crystal",)):
         _select_only([joined], joined)
         for poly in joined.data.polygons:
             poly.use_smooth = False
+        weather(joined)
     bpy.context.view_layer.update()
+
+
+def _hash01(x, y, z):
+    h = math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453
+    return h - math.floor(h)
+
+
+def weather(obj, wear=1.0):
+    """Paint a per-face colour attribute that the glTF export multiplies into the
+    base colour: worn bright chamfers, grime low down and in shadowed undersides,
+    and a little face-to-face mottling, for a hand-painted look on flat shading."""
+    me = obj.data
+    if not me.polygons:
+        return
+    mw = obj.matrix_world
+    zs = [(mw @ v.co).z for v in me.vertices]
+    z0, z1 = min(zs), max(zs)
+    span = max(z1 - z0, 1e-4)
+    attr = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+    emissive = {i for i, m in enumerate(me.materials) if m and m.name in EMISSIVE}
+    for poly in me.polygons:
+        if poly.material_index in emissive:
+            c = (1.0, 1.0, 1.0)
+        else:
+            area = poly.area
+            perim = sum((me.vertices[poly.vertices[i]].co - me.vertices[poly.vertices[i - 1]].co).length for i in range(len(poly.vertices)))
+            thin = 4 * math.pi * area / max(perim * perim, 1e-9)
+            centre = mw @ poly.center
+            normal = (mw.to_3x3() @ poly.normal).normalized()
+            t = (centre.z - z0) / span
+            grime = 0.74 + 0.26 * min(1.0, t * 1.6)
+            if normal.z < -0.3:
+                grime *= 0.78
+            elif normal.z > 0.6:
+                grime = min(1.0, grime * 1.04)
+            mottle = 0.93 + 0.1 * _hash01(round(centre.x, 2), round(centre.y, 2), round(centre.z, 2))
+            k = grime * mottle * 0.9
+            if thin < 0.3 and area < 0.02:
+                k = 0.9 + 0.1 * wear
+                c = (k, k * 0.98, k * 0.94)
+            else:
+                c = (k, k, k * 0.97)
+        for li in poly.loop_indices:
+            attr.data[li].color = (*[min(v, 1.0) for v in c], 1.0)
+    me.color_attributes.active_color = attr
 
 
 def export(name):
@@ -359,7 +409,7 @@ def export(name):
     path = os.path.join(OUT, name + ".glb")
     for o in bpy.context.view_layer.objects:
         o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_vertex_color="ACTIVE")
     tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)
     meshes = sum(1 for o in bpy.data.objects if o.type == "MESH")
     print(f"exported {path}  meshes={meshes} tris={tris}")

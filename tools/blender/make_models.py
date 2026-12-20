@@ -56,7 +56,7 @@ def drill_rig():
         _track(root, side)
 
     # Turntable deck.
-    box("Chassis", (1.0, 1.42, 0.28), (0, 0, 0.6), "orange", 0.05, parent=root)
+    box("Chassis", (1.0, 1.42, 0.28), (0, 0, 0.6), "green", 0.05, parent=root)
     box("ChassisSkirt", (0.92, 1.3, 0.1), (0, 0, 0.44), "dark", 0.02, parent=root)
     hazard("FrontHazard", 0.9, 0.12, (0, 0.711, 0.6), (1, 0, 0), (0, 0, 1), parent=root)
     hazard("RearHazard", 0.9, 0.12, (0, -0.711, 0.6), (-1, 0, 0), (0, 0, 1), parent=root)
@@ -64,7 +64,7 @@ def drill_rig():
 
     # Cab, set to the right, with wraparound glass and a lamp bar.
     cx, cy = 0.2, -0.22
-    box("Cab", (0.56, 0.62, 0.58), (cx, cy, 1.03), "green", 0.05, parent=root)
+    box("Cab", (0.56, 0.62, 0.58), (cx, cy, 1.03), "orange", 0.05, parent=root)
     box("CabRoof", (0.64, 0.7, 0.08), (cx, cy, 1.36), "green_dark", 0.025, parent=root)
     box("GlassFront", (0.46, 0.04, 0.3), (cx, cy + 0.31, 1.1), "glass", 0.01, parent=root)
     box("GlassSide", (0.04, 0.44, 0.3), (cx + 0.28, cy + 0.02, 1.1), "glass", 0.01, parent=root)
@@ -152,14 +152,14 @@ def smelter():
     root = empty("Smelter")
     _plinth(root)
     # Firebox body in orange plate over a brick-lined lower half.
-    box("Body", (1.5, 1.3, 1.1), (0, -0.08, 0.8), "orange", 0.07, parent=root)
+    box("Body", (1.5, 1.3, 1.1), (0, -0.08, 0.8), "green", 0.07, parent=root)
     box("Brick", (1.54, 1.34, 0.36), (0, -0.08, 0.44), "brick", 0.04, parent=root)
     for i in range(5):
         box(f"BrickLine{i}", (1.56, 1.36, 0.015), (0, -0.08, 0.3 + i * 0.07), "dark", 0.0, parent=root)
     for x in (-0.76, 0.76):
         for z in (0.55, 1.05):
             box(f"Strap{x}{z}", (0.03, 1.36, 0.08), (x, -0.08, z), "dark", 0.01, parent=root)
-    box("Shoulder", (1.6, 1.4, 0.14), (0, -0.08, 1.4), "green", 0.04, parent=root)
+    box("Shoulder", (1.6, 1.4, 0.14), (0, -0.08, 1.4), "orange", 0.04, parent=root)
     box("Crown", (1.2, 1.0, 0.3), (0, -0.15, 1.6), "green_dark", 0.06, parent=root)
     bolts("CrownBolt", [(x, -0.66, 1.4) for x in (-0.6, -0.3, 0.0, 0.3, 0.6)], 0.03, 0.04, parent=root)
 
@@ -635,10 +635,10 @@ def battery():
     hazard("BaseHazard", 1.4, 0.1, (0, 0.701, 0.1), (1, 0, 0), (0, 0, 1), parent=root)
     for i in range(3):
         x = -0.56 + i * 0.56
-        box(f"Cell{i}", (0.46, 1.1, 1.1), (x, 0, 0.77), "orange", 0.05, parent=root)
+        box(f"Cell{i}", (0.46, 1.1, 1.1), (x, 0, 0.77), "green", 0.05, parent=root)
         box(f"CellCap{i}", (0.5, 1.14, 0.1), (x, 0, 1.36), "dark", 0.02, parent=root)
         for z in (0.45, 1.05):
-            box(f"CellRib{i}{z}", (0.48, 1.12, 0.04), (x, 0, z), "orange_dark", 0.0, parent=root)
+            box(f"CellRib{i}{z}", (0.48, 1.12, 0.04), (x, 0, z), "orange", 0.0, parent=root)
         box(f"Gauge{i}", (0.2, 0.04, 0.5), (x, 0.56, 0.8), "dark", 0.01, parent=root)
         box(f"Lamp{i}", (0.12, 0.05, 0.3), (x, 0.57, 0.75), "charge", 0.0, parent=root)
         cyl(f"Pos{i}", 0.06, 0.14, (x - 0.1, 0.3, 1.46), "warn", verts=6, bevel=0.0, parent=root)
@@ -655,43 +655,93 @@ def battery():
 
 
 def hand_drill():
-    """First-person tool held in both gloved hands. Same volumes as the first
-    pass, so the viewmodel framing in player.gd still fits."""
-    root = empty("HandDrill")
-    box("Body", (0.16, 0.34, 0.17), (0, 0, 0), "green", 0.025, parent=root)
-    box("BodyTop", (0.12, 0.24, 0.06), (0, -0.03, 0.11), "green_dark", 0.015, parent=root)
+    """First-person rotary rock breaker, as in the concept art: a chunky green
+    housing with a vented top cover, an orange D-handle and pistol grip at the
+    back, a side handle at the front, a stacked toothed drum bit, hoses
+    trailing down, hazard decals, and gloved hands with orange cuffs."""
+    top = empty("HandDrill")
+    # Everything hangs off a pose that pushes the tool forward and turns the
+    # bit in toward the middle of the screen, so it sits in frame like the
+    # concept art without changing the viewmodel placement in player.gd.
+    root = empty("Pose", (0.03, 0.2, -0.03), parent=top, rot=(0.05, 0.0, 0.22))
+    # Housing.
+    box("Housing", (0.19, 0.40, 0.19), (0, -0.02, 0), "green", 0.035, parent=root)
+    box("Belly", (0.15, 0.30, 0.07), (0, 0.0, -0.12), "green_dark", 0.025, parent=root)
+    box("SeamR", (0.005, 0.36, 0.012), (0.096, -0.02, -0.03), "dark", 0.0, parent=root)
+    box("SeamL", (0.005, 0.36, 0.012), (-0.096, -0.02, -0.03), "dark", 0.0, parent=root)
+    # Top battery cover with a ribbed grill.
+    box("Cover", (0.15, 0.24, 0.05), (0, -0.05, 0.115), "green", 0.02, parent=root)
+    box("GrillWell", (0.12, 0.19, 0.012), (0, -0.05, 0.141), "rubber", 0.0, parent=root)
+    for i in range(6):
+        box(f"Grill{i}", (0.11, 0.014, 0.02), (0, -0.13 + i * 0.032, 0.145), "dark", 0.0, parent=root)
+    bolts("CoverBolt", [(x, y, 0.142) for x in (-0.065, 0.065) for y in (-0.16, 0.06)], 0.008, 0.01, axis="Z", parent=root)
+    # Hazard band and a warning triangle on each side.
+    for side in (-1, 1):
+        u = (0, side, 0)
+        hazard(f"Haz{side}", 0.13, 0.035, (side * 0.0951, 0.1, 0.06), u, (0, 0, 1), parent=root, stripe=0.04, thickness=0.004)
+        prism(f"Warn{side}", [(-0.035, -0.03), (0.035, -0.03), (0.0, 0.032)], 0.004, (side * 0.0951, -0.1, -0.02), u, (0, 0, 1), "yellow", parent=root)
+        box(f"WarnMark{side}", (0.006, 0.006, 0.026), (side * 0.0995, -0.1, -0.02), "dark", 0.0, parent=root)
+    box("ChargeStrip", (0.006, 0.12, 0.012), (0.096, -0.02, 0.03), "charge", 0.0, parent=root)
+
+    # Rear cap, D-handle over the back and a pistol grip under it.
+    box("RearCap", (0.2, 0.07, 0.2), (0, -0.245, 0.0), "orange", 0.025, parent=root)
+    box("RearPlate", (0.13, 0.012, 0.12), (0, -0.282, 0.0), "dark", 0.006, parent=root)
+    bolts("RearBolt", [(x, -0.288, z) for x in (-0.05, 0.05) for z in (-0.045, 0.045)], 0.009, 0.01, parent=root)
+    pipe("DHandle", [(0.0, -0.22, 0.1), (0.0, -0.3, 0.17), (0.0, -0.4, 0.13), (0.0, -0.42, 0.0)], 0.026, "orange", parent=root)
+    box("Grip", (0.065, 0.085, 0.2), (0, -0.33, -0.12), "dark", 0.02, rot=(0.3, 0, 0), parent=root)
+    box("GripMould", (0.07, 0.03, 0.16), (0, -0.295, -0.11), "orange", 0.01, rot=(0.3, 0, 0), parent=root)
+    box("Trigger", (0.025, 0.035, 0.05), (0, -0.25, -0.1), "orange", 0.006, parent=root)
+    box("TriggerGuard", (0.03, 0.1, 0.015), (0, -0.27, -0.165), "dark", 0.004, parent=root)
+
+    # Front: motor neck with banded rings, orange side knobs, a collar.
+    cyl("Neck", 0.08, 0.14, (0, 0.25, 0), "steel", rot=(PI / 2, 0, 0), verts=10, bevel=0.01, parent=root)
+    for y in (0.21, 0.27):
+        tube(f"NeckRing{y}", 0.088, 0.02, 0.018, (0, y, 0), "dark", rot=(PI / 2, 0, 0), verts=10, parent=root)
+    for side in (-1, 1):
+        cyl(f"Knob{side}", 0.05, 0.04, (side * 0.115, 0.13, 0.02), "orange", rot=(0, PI / 2, 0), verts=10, bevel=0.008, parent=root)
+        cyl(f"KnobCap{side}", 0.022, 0.05, (side * 0.12, 0.13, 0.02), "dark", rot=(0, PI / 2, 0), verts=8, bevel=0.0, parent=root)
+    tube("Collar", 0.11, 0.035, 0.05, (0, 0.33, 0), "orange", rot=(PI / 2, 0, 0), verts=12, parent=root)
+
+    # The bit: three staggered rows of picks on a drum, and a studded nose.
+    spin = empty("SpinCutter", (0, 0.37, 0), parent=root)
+    cyl("Drum", 0.095, 0.16, (0, 0.07, 0), "dark", rot=(PI / 2, 0, 0), verts=12, bevel=0.01, parent=spin)
+    for row, (y, n, r) in enumerate(((0.01, 12, 0.135), (0.065, 13, 0.14), (0.12, 12, 0.13))):
+        gear_y(f"Row{row}", r, 0.045, n, (0, y, 0), "steel", tooth_mat="steel_light", parent=spin)
+    cyl("Nose", 0.1, 0.08, (0, 0.18, 0), "steel", rot=(-PI / 2, 0, 0), verts=12, radius2=0.05, bevel=0.0, parent=spin)
+
+    def stud(i, a):
+        cyl(f"Stud{i}", 0.014, 0.03, (math.cos(a) * 0.07, 0.205, math.sin(a) * 0.07), "steel_light", rot=(-PI / 2, 0, 0), verts=6, radius2=0.0, bevel=0.0, parent=spin)
+
+    radial(8, stud)
+    cyl("Tip", 0.04, 0.07, (0, 0.24, 0), "steel_light", rot=(-PI / 2, 0, 0), verts=6, radius2=0.0, bevel=0.0, parent=spin)
+
+    # Hoses trailing down and back out of view, with steel fittings.
+    cyl("FittingA", 0.024, 0.04, (0.04, 0.08, -0.16), "steel_light", verts=8, bevel=0.0, parent=root)
+    cyl("FittingB", 0.022, 0.04, (-0.03, 0.03, -0.16), "steel_light", verts=8, bevel=0.0, parent=root)
+    pipe("HoseA", [(0.04, 0.08, -0.17), (0.05, 0.06, -0.26), (0.1, -0.08, -0.36), (0.16, -0.3, -0.5)], 0.02, "rubber", parent=root)
+    pipe("HoseB", [(-0.03, 0.03, -0.17), (-0.03, 0.0, -0.27), (0.02, -0.14, -0.38), (0.06, -0.36, -0.52)], 0.017, "yellow", parent=root)
+
+    # Left hand clamped over the front of the housing, fingers curled over
+    # the top edge, the cuff and sleeve running back out of frame.
+    box("PalmL", (0.05, 0.12, 0.12), (-0.12, 0.13, 0.03), "glove", 0.02, rot=(0, 0.15, 0), parent=root)
     for i in range(4):
-        box(f"TopVent{i}", (0.1, 0.02, 0.015), (0, -0.11 + i * 0.05, 0.145), "dark", 0.0, parent=root)
-    box("ChargeStrip", (0.02, 0.18, 0.025), (0.082, 0.0, 0.04), "charge", 0.0, parent=root)
-    box("ChargeStripL", (0.02, 0.18, 0.025), (-0.082, 0.0, 0.04), "charge", 0.0, parent=root)
-    box("CapRear", (0.18, 0.08, 0.19), (0, -0.19, 0), "orange", 0.02, parent=root)
-    box("CapPlate", (0.12, 0.02, 0.12), (0, -0.235, 0), "dark", 0.008, parent=root)
-    bolts("CapBolt", [(x, -0.238, z) for x in (-0.07, 0.07) for z in (-0.07, 0.07)], 0.012, 0.012, parent=root)
-    box("SideBlockL", (0.04, 0.12, 0.1), (-0.1, 0.02, 0.0), "orange", 0.012, parent=root)
-    box("SideBlockR", (0.04, 0.12, 0.1), (0.1, 0.02, 0.0), "orange", 0.012, parent=root)
-    pipe("Hose", [(0.1, -0.12, -0.05), (0.13, -0.05, -0.08), (0.11, 0.12, -0.06), (0.06, 0.2, -0.04)], 0.016, "rubber", parent=root)
-    cyl("Neck", 0.07, 0.12, (0, 0.21, 0), "steel", rot=(PI / 2, 0, 0), verts=8, parent=root)
-    tube("Collar", 0.1, 0.035, 0.05, (0, 0.27, 0), "orange", rot=(PI / 2, 0, 0), verts=10, parent=root)
-    spin = empty("SpinCutter", (0, 0.31, 0), parent=root)
-    gear_y("CutterA", 0.12, 0.06, 10, (0, 0.0, 0), "steel_light", tooth_mat="orange", parent=spin)
-    gear_y("CutterB", 0.1, 0.06, 9, (0, 0.06, 0), "steel", tooth_mat="steel_light", parent=spin)
-    cyl("Tip", 0.05, 0.08, (0, 0.12, 0), "steel_light", rot=(-PI / 2, 0, 0), verts=6, radius2=0.0, parent=spin)
-    # Grip and hands.
-    box("Grip", (0.07, 0.08, 0.18), (0, -0.06, -0.15), "dark", 0.015, rot=(0.25, 0, 0), parent=root)
-    box("Trigger", (0.03, 0.04, 0.05), (0, 0.0, -0.1), "orange", 0.005, parent=root)
-    box("HandR", (0.12, 0.13, 0.11), (0.0, -0.07, -0.2), "glove", 0.03, parent=root)
-    box("KnuckleR", (0.125, 0.04, 0.05), (0.0, -0.0, -0.17), "dark", 0.01, parent=root)
-    box("ThumbR", (0.04, 0.08, 0.04), (-0.06, -0.03, -0.14), "glove", 0.012, parent=root)
-    box("CuffR", (0.13, 0.08, 0.12), (0.0, -0.15, -0.25), "orange", 0.02, parent=root)
-    box("HandL", (0.12, 0.14, 0.1), (-0.13, 0.12, -0.02), "glove", 0.03, rot=(0, 0.3, 0), parent=root)
-    box("KnuckleL", (0.04, 0.12, 0.05), (-0.08, 0.14, 0.02), "dark", 0.01, rot=(0, 0.3, 0), parent=root)
-    box("CuffL", (0.1, 0.1, 0.12), (-0.2, 0.06, -0.08), "orange", 0.02, rot=(0, 0.3, 0.2), parent=root)
-    box("SleeveR", (0.15, 0.42, 0.15), (0.05, -0.38, -0.36), "steel", 0.04, rot=(0.45, 0, -0.12), parent=root)
-    box("BandR", (0.16, 0.05, 0.16), (0.04, -0.22, -0.28), "orange", 0.015, rot=(0.45, 0, -0.12), parent=root)
-    box("PadR", (0.12, 0.12, 0.08), (0.08, -0.52, -0.47), "dark", 0.02, rot=(0.45, 0, -0.12), parent=root)
-    box("SleeveL", (0.14, 0.4, 0.14), (-0.33, -0.12, -0.2), "steel", 0.04, rot=(0.25, 0.2, 0.75), parent=root)
-    box("BandL", (0.15, 0.05, 0.15), (-0.25, -0.0, -0.13), "orange", 0.015, rot=(0.25, 0.2, 0.75), parent=root)
-    kit.finish_model(root)
+        y = 0.085 + i * 0.03
+        box(f"FingerL{i}", (0.07, 0.025, 0.034), (-0.085, y, 0.112), "glove", 0.008, rot=(0, 0.6, 0), parent=root)
+        box(f"TipL{i}", (0.04, 0.023, 0.03), (-0.04, y, 0.112), "dark", 0.006, rot=(0, 0.2, 0), parent=root)
+    box("KnucklesL", (0.03, 0.12, 0.045), (-0.125, 0.13, 0.085), "dark", 0.008, parent=root)
+    box("ThumbL", (0.03, 0.07, 0.035), (-0.1, 0.17, -0.05), "glove", 0.01, rot=(0.3, 0, 0), parent=root)
+    box("CuffL", (0.11, 0.1, 0.12), (-0.16, 0.07, -0.03), "orange", 0.02, rot=(0.8, 0.0, 0.3), parent=root)
+    box("SleeveL", (0.14, 0.4, 0.14), (-0.22, -0.08, -0.19), "steel", 0.04, rot=(0.8, 0.0, 0.3), parent=root)
+    box("PadL", (0.1, 0.1, 0.06), (-0.26, -0.16, -0.29), "dark", 0.02, rot=(0.8, 0.0, 0.3), parent=root)
+
+    # Right hand round the back bar of the D-handle.
+    box("HandR", (0.12, 0.08, 0.12), (0.0, -0.42, 0.05), "glove", 0.03, parent=root)
+    box("KnucklesR", (0.125, 0.03, 0.05), (0.0, -0.385, 0.08), "dark", 0.01, parent=root)
+    box("ThumbR", (0.035, 0.07, 0.035), (-0.06, -0.38, 0.1), "glove", 0.01, rot=(0.4, 0, 0), parent=root)
+    box("CuffR", (0.13, 0.1, 0.13), (0.01, -0.5, 0.0), "orange", 0.02, rot=(0.5, 0, -0.1), parent=root)
+    box("SleeveR", (0.15, 0.4, 0.15), (0.04, -0.66, -0.12), "steel", 0.04, rot=(0.6, 0, -0.12), parent=root)
+    box("BandR", (0.16, 0.05, 0.16), (0.03, -0.55, -0.04), "orange_dark", 0.015, rot=(0.6, 0, -0.12), parent=root)
+    kit.finish_model(top)
     kit.export("hand_drill")
 
 
