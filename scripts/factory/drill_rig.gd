@@ -48,8 +48,12 @@ func tick(dt: float) -> void:
 		spinning = false
 		status = "Output full. Run a conveyor from the back."
 		return
+	if factory.power_ratio <= 0.01:
+		spinning = false
+		status = "No power. Build solar arrays or a generator."
+		return
 	spinning = true
-	_timer -= dt
+	_timer -= dt * factory.power_ratio
 	if _timer > 0.0:
 		return
 	_timer = BITE_INTERVAL
@@ -97,3 +101,30 @@ func held_items() -> Dictionary:
 	for id in buffer:
 		_add(d, id, 1)
 	return d
+
+
+func save_state() -> Dictionary:
+	return {
+		"buffer": Array(buffer).map(func(s): return String(s)),
+		"travelled": travelled,
+		"spoil_rock": spoil_rock,
+		"head": [head.x, head.y, head.z],
+		"mined_total": mined_total,
+	}
+
+
+func load_state(d: Dictionary) -> void:
+	buffer = id_list_from_json(d.get("buffer", []))
+	travelled = d.get("travelled", 0.0)
+	spoil_rock = int(d.get("spoil_rock", 0))
+	var h: Array = d.get("head", [])
+	if h.size() == 3:
+		head = Vector3(h[0], h[1], h[2])
+	mined_total = int(d.get("mined_total", 0))
+
+
+const POWER_KW := 8.0
+
+
+func power_draw() -> float:
+	return POWER_KW if travelled < REACH and buffer.size() < BUFFER_CAP else 0.0

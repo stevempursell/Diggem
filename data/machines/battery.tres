@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MachineDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/battery.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"battery"
+display_name = "Battery"
+description = "Stores spare power and gives it back at night or when the grid runs short."
+kind = &"battery"
+model = ExtResource("2")
+footprint = Vector2i(1, 1)
+cost = { &"ferrite_plate": 5, &"copper_coil": 6 }
+unlock_tier = 1
+hotkey_order = 7
+collision_height = 1.5

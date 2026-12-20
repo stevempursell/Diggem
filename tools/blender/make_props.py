@@ -27,10 +27,13 @@ PALETTE = {
     "white": (0.80, 0.80, 0.78),
     "yellow": (0.95, 0.70, 0.12),
     "glass": (0.30, 0.75, 0.85),
+    "panel": (0.06, 0.12, 0.30),
 }
 EMISSIVE = {
     "furnace": ((1.0, 0.45, 0.08), 6.0),
     "lamp": ((0.35, 0.95, 1.0), 4.0),
+    "lumen": ((0.7, 0.35, 1.0), 5.0),
+    "charge": ((0.4, 1.0, 0.45), 3.0),
 }
 _materials = {}
 
@@ -268,7 +271,60 @@ def lander():
     export("lander")
 
 
+
+def solar_array():
+    """Tilted panel on a post, facing +Y (the machine's front)."""
+    root = empty("SolarArray")
+    box("Base", (0.9, 0.9, 0.25), (0, 0, 0.12), "grey", 0.04, parent=root)
+    cyl("Post", 0.1, 1.3, (0, 0, 0.85), "green", verts=8, parent=root)
+    box("Hinge", (0.5, 0.2, 0.2), (0, 0, 1.5), "orange", 0.03, parent=root)
+    tilt = (0.55, 0, 0)
+    box("Frame", (1.9, 1.3, 0.08), (0, 0.05, 1.62), "grey_light", 0.02, rot=tilt, parent=root)
+    for i in range(3):
+        for j in range(2):
+            box(f"Cell{i}{j}", (0.56, 0.56, 0.04), (-0.6 + i * 0.6, -0.2 + j * 0.55, 1.68 + j * 0.3 - 0.15), "panel", 0.0, rot=tilt, parent=root)
+    export("solar_array")
+
+
+def lumen_generator():
+    """Squat reactor with a glowing violet core window."""
+    root = empty("LumenGenerator")
+    box("Base", (1.85, 1.85, 0.3), (0, 0, 0.15), "grey", 0.04, parent=root)
+    cyl("Body", 0.8, 1.4, (0, 0, 1.0), "green", verts=8, parent=root)
+    cyl("Core", 0.5, 1.0, (0, 0.38, 1.0), "lumen", verts=8, parent=root)
+    cyl("Cap", 0.9, 0.2, (0, 0, 1.8), "orange", verts=8, parent=root)
+    for i in range(4):
+        a = i * math.pi / 2 + math.pi / 4
+        cyl(f"Fin{i}", 0.12, 1.2, (math.cos(a) * 0.82, math.sin(a) * 0.82, 0.95), "grey_light", verts=6, parent=root)
+    spin = empty("SpinUpFan", (0, 0, 2.0))
+    spin.parent = root
+    for i in range(3):
+        a = i * math.tau / 3
+        box(f"Blade{i}", (0.7, 0.14, 0.04), (math.cos(a) * 0.35, math.sin(a) * 0.35, 0.0), "dark", 0.01, rot=(0, 0, a), parent=spin)
+    box("Hopper", (0.6, 0.5, 0.4), (0, -0.85, 0.6), "orange", 0.03, parent=root)
+    export("lumen_generator")
+
+
+def battery():
+    """Bank of cells with charge lamps."""
+    root = empty("Battery")
+    box("Base", (1.8, 1.4, 0.2), (0, 0, 0.1), "grey", 0.03, parent=root)
+    for i in range(3):
+        x = -0.55 + i * 0.55
+        box(f"Cell{i}", (0.45, 1.1, 1.2), (x, 0, 0.8), "orange", 0.05, parent=root)
+        box(f"Stripe{i}", (0.47, 0.2, 1.0), (x, 0, 0.8), "dark", 0.01, parent=root)
+        box(f"Lamp{i}", (0.2, 0.05, 0.12), (x, 0.56, 1.2), "charge", 0.0, parent=root)
+        cyl(f"Terminal{i}", 0.07, 0.15, (x, 0.3, 1.47), "grey_light", verts=6, parent=root)
+    export("battery")
+
+
+ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander, solar_array, lumen_generator, battery)
+
 if __name__ == "__main__":
-    for build in (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander):
+    import sys
+    wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for build in ALL:
+        if wanted and build.__name__ not in wanted:
+            continue
         reset_scene()
         build()

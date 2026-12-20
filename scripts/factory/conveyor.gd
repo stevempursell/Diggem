@@ -44,3 +44,13 @@ func item_position() -> Vector3:
 
 func held_items() -> Dictionary:
 	return {item: 1} if item != &"" else {}
+
+
+func save_state() -> Dictionary:
+	return {"item": String(item), "progress": progress, "from_y": _from_y}
+
+
+func load_state(d: Dictionary) -> void:
+	item = StringName(d.get("item", ""))
+	progress = d.get("progress", 0.0)
+	_from_y = d.get("from_y", base_y)

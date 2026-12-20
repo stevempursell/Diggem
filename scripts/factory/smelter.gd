@@ -36,10 +36,15 @@ func tick(dt: float) -> void:
 				break
 	spinning = recipe != null
 	if recipe:
-		progress += dt / recipe.seconds
+		progress += dt / recipe.seconds * factory.power_ratio
 		status = "Making %s %d%%" % [Db.item_name(recipe.output_id), int(progress * 100)]
+		if factory.power_ratio < 0.99:
+			status += "  (power %d%%)" % int(factory.power_ratio * 100)
 		if progress >= 1.0:
 			_add(outputs, recipe.output_id, recipe.output_count)
+			GameState.stat("goods_made", recipe.output_count)
+			if recipe.output_id == &"lumen_cell":
+				GameState.stat("lumen_made", recipe.output_count)
 			for i in recipe.output_count:
 				out_order.append(recipe.output_id)
 			recipe = null
@@ -99,3 +104,30 @@ func held_items() -> Dictionary:
 	for id in outputs:
 		_add(d, id, outputs[id])
 	return d
+
+
+func save_state() -> Dictionary:
+	return {
+		"inputs": ids_to_json(inputs),
+		"out_order": Array(out_order).map(func(s): return String(s)),
+		"recipe": String(recipe.input_id) if recipe else "",
+		"progress": progress,
+	}
+
+
+func load_state(d: Dictionary) -> void:
+	inputs = ids_from_json(d.get("inputs", {}))
+	out_order = id_list_from_json(d.get("out_order", []))
+	outputs.clear()
+	for id in out_order:
+		_add(outputs, id, 1)
+	var r: String = d.get("recipe", "")
+	recipe = Db.recipes.get(StringName(r)) if r != "" else null
+	progress = d.get("progress", 0.0)
+
+
+const POWER_KW := 5.0
+
+
+func power_draw() -> float:
+	return POWER_KW if recipe != null else 0.0

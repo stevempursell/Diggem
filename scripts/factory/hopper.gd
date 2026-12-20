@@ -61,3 +61,14 @@ func describe() -> String:
 
 func held_items() -> Dictionary:
 	return contents.duplicate()
+
+
+func save_state() -> Dictionary:
+	return {"order": Array(order).map(func(s): return String(s))}
+
+
+func load_state(d: Dictionary) -> void:
+	order = id_list_from_json(d.get("order", []))
+	contents.clear()
+	for id in order:
+		_add(contents, id, 1)

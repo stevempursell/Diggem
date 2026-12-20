@@ -66,11 +66,25 @@ func push(item: StringName, to_cell: Vector2i) -> bool:
 		return false
 	if absf(target.base_y - base_y) > MAX_STEP:
 		return false
-	return target.accept(item, cell)
+	if not target.accept(item, cell):
+		return false
+	if self is Conveyor and not target is Conveyor:
+		GameState.stat("machine_fed")
+	return true
 
 
 func tick(_dt: float) -> void:
 	pass
+
+
+## Power this machine wants right now, in kW.
+func power_draw() -> float:
+	return 0.0
+
+
+## Power it is putting into the site grid, in kW.
+func power_supply() -> float:
+	return 0.0
 
 
 ## The player pressed E on it. Returns a line for the HUD.
@@ -81,6 +95,38 @@ func interact() -> String:
 ## One or two lines shown when the player looks at it.
 func describe() -> String:
 	return def.display_name + ("\n" + status if status else "")
+
+
+## Extra state for saving. Subclasses add their own fields.
+func save_state() -> Dictionary:
+	return {}
+
+
+func load_state(_d: Dictionary) -> void:
+	pass
+
+
+static func ids_to_json(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k in d:
+		out[String(k)] = d[k]
+	return out
+
+
+static func ids_from_json(d) -> Dictionary:
+	var out := {}
+	if d is Dictionary:
+		for k in d:
+			out[StringName(k)] = int(d[k])
+	return out
+
+
+static func id_list_from_json(a) -> Array[StringName]:
+	var out: Array[StringName] = []
+	if a is Array:
+		for s in a:
+			out.append(StringName(s))
+	return out
 
 
 ## Items held inside, returned to the player when it is taken down.

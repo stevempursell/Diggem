@@ -7,6 +7,7 @@ extends RefCounted
 ## ground broken into terraces and mesas, with 3D noise for cliffs and overhangs.
 
 const VIEW_DISTANCE := 160
+const MAX_VIEW_DISTANCE := 256
 const SPAWN_FLAT_RADIUS := 16.0
 const SPAWN_BLEND := 40.0
 
@@ -17,7 +18,7 @@ static func build(seed: int = 1337) -> VoxelTerrain:
 	terrain.generator = _make_generator(seed)
 	var mesher := VoxelMesherTransvoxel.new()
 	terrain.mesher = mesher
-	terrain.max_view_distance = VIEW_DISTANCE
+	terrain.max_view_distance = MAX_VIEW_DISTANCE
 	terrain.generate_collisions = true
 	# The playable band is ~100 m above and below the landing site.
 	terrain.bounds = AABB(Vector3(-100000, -112, -100000), Vector3(200000, 224, 200000))

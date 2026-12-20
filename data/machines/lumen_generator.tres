@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MachineDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/lumen_generator.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"lumen_generator"
+display_name = "Lumen generator"
+description = "Burns lumen cells for a steady 24 kW, day or night. Feed it cells by conveyor or with E."
+kind = &"generator"
+model = ExtResource("2")
+footprint = Vector2i(1, 1)
+cost = { &"ferrite_plate": 12, &"copper_coil": 8, &"lumen_cell": 2 }
+unlock_tier = 2
+hotkey_order = 8
+collision_height = 2.0

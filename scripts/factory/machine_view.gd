@@ -12,6 +12,8 @@ var _flame: CPUParticles3D
 var _body: StaticBody3D
 var _last_bite_seen: Array = []
 var _spin_speed := 0.0
+var _hum: AudioStreamPlayer3D
+var _last_pad_state := -1
 
 
 func _ready() -> void:
@@ -33,6 +35,13 @@ func _ready() -> void:
 	shape.position.y = machine.def.collision_height * 0.5
 	_body.add_child(shape)
 	add_child(_body)
+
+	if not machine is Conveyor and not machine is LaunchPad and not machine is Hopper:
+		var snd := "smelter_loop" if machine is Smelter else ("drill_loop" if machine is DrillRig else "machine_loop")
+		_hum = Sfx.loop_player(snd, self, -16.0 if machine is DrillRig else -12.0)
+		if machine is DrillRig:
+			_hum.pitch_scale = 0.55
+		_hum.position.y = 1.0
 
 	if machine is Conveyor:
 		_item_mesh = MeshInstance3D.new()
@@ -92,9 +101,14 @@ func _item_material(id: StringName) -> Material:
 
 
 func _process(delta: float) -> void:
+	if _hum:
+		if machine.spinning and not _hum.playing:
+			_hum.play(randf() * 0.5)
+		elif not machine.spinning and _hum.playing:
+			_hum.stop()
 	_spin_speed = move_toward(_spin_speed, 14.0 if machine.spinning else 0.0, delta * 20.0)
 	for s in _spinners:
-		s.rotate_object_local(Vector3.FORWARD, _spin_speed * delta)
+		s.rotate_object_local(Vector3.UP if String(s.name).begins_with("SpinUp") else Vector3.FORWARD, _spin_speed * delta)
 
 	if _item_mesh:
 		var c := machine as Conveyor
@@ -112,6 +126,10 @@ func _process(delta: float) -> void:
 
 	if _rocket:
 		var pad := machine as LaunchPad
+		if pad.state != _last_pad_state:
+			if pad.state == LaunchPad.State.LAUNCHING and _last_pad_state != -1:
+				Sfx.play("launch", -2.0)
+			_last_pad_state = pad.state
 		var h := pad.rocket_height()
 		_rocket.position.y = 0.38 + h * h * 400.0 + h * 30.0
 		var shake := 0.04 if pad.state == LaunchPad.State.LAUNCHING else 0.0

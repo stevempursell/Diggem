@@ -1,20 +1,30 @@
 extends Node3D
-## Builds the prototype world in code: sky, storms, terrain, the lander, the
-## first launch pad, the player and the HUD.
+## Starts the game: title screen, then builds the world in code (sky, day and
+## night, storms, terrain, the lander, the first launch pad, the player, the
+## HUD), loads or starts a save, and handles pause, autosave and quitting.
 ##
-## Command-line options (after `--`):
+## Command-line options (after `--`). Any of them skip the title screen; the
+## test ones use a throwaway world that is never saved:
+##   --play             skip the title and start a new saved game
+##   --continue         skip the title and continue the saved game
 ##   --shot=PATH        save a screenshot after --wait seconds, then quit
 ##   --wait=SECONDS     how long to wait before the screenshot (default 4)
 ##   --cam=x,y,z,yaw,pitch   start the player here (degrees)
 ##   --demo             build a small working factory next to the landing site
 ##   --storm            start in a full ion storm
+##   --time=T           time of day, 0..1 (0.2 is mid-morning, 0.62 dusk, 0.8 night)
 ##   --tool=N           start holding tool N (1-3)
 ##   --run=SECONDS      let the factory run this long before the screenshot
+##   --nohud            hide the HUD (for title art)
+##   --title            show the title screen in a screenshot
 ##   --autotest         headless check of digging and the factory; prints results
+##   --savetest=write|check   headless save round trip in its own slot (run write, then check)
+## Keys: Esc pause, F5 quicksave, F1 controls.
 ## Debug keys: F9 demo factory, F10 next storm phase, F11 free ore.
 
 const LANDER_POS := Vector3(-9, 0, -3)
 const PAD_ORIGIN := Vector2i(1, -5)
+const AUTOSAVE_SECONDS := 120.0
 
 var terrain: VoxelTerrain
 var factory: Factory
@@ -22,26 +32,86 @@ var player: Player
 var hud: Hud
 var sky: SkyRig
 var hazards: Hazards
+var clock: DayCycle
+var objectives: Objectives
+var menus: Menus
+var viewer: VoxelViewer
 var _args := {}
 var _ready_done := false
 var _demo_built := false
+var _saving := false
+var _save_enabled := false
+var _pending_load := {}
+var _autosave_left := AUTOSAVE_SECONDS
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	get_tree().set_auto_accept_quit(false)
+	if _args.has("savetest"):
+		SaveGame.slot = "savetest"
+		_args[_args.savetest] = ""
+		if _args.savetest == "write":
+			_args["play"] = ""
+		else:
+			_args["continue"] = ""
+	menus = Menus.new()
+	add_child(menus)
+	menus.new_game.connect(func(): _start("new"))
+	menus.continue_game.connect(func(): _start("continue"))
+	menus.resumed.connect(_resume)
+	menus.save_requested.connect(save_now)
+	menus.quit_to_title.connect(_quit_to_title)
+	menus.quit_game.connect(_quit)
+
+	if _args.has("title"):
+		menus.show_title()
+		if _args.has("shot"):
+			_screenshot()
+	elif _args.has("continue") and SaveGame.exists():
+		_start("continue")
+	elif _args.has("play"):
+		_start("new")
+	elif _args.has("autotest") or _args.has("shot") or _args.has("demo") or _args.has("cam"):
+		_start("memory")
+	else:
+		menus.show_title()
+
+
+## mode: "new" (fresh saved game), "continue" (load the save) or "memory" (test world, never saved).
+func _start(mode: String) -> void:
+	GameState.reset()
+	var stream: VoxelStream = null
+	if mode == "new":
+		SaveGame.wipe()
+	if mode == "continue":
+		_pending_load = SaveGame.read()
+	if mode != "memory":
+		stream = SaveGame.make_stream()
+		_save_enabled = true
 
 	sky = SkyRig.new()
 	add_child(sky)
 	hazards = Hazards.new()
 	hazards.sky = sky
+	# The clock runs before the storm so the storm blends from this frame's sky.
+	clock = DayCycle.new()
+	clock.sky = sky
+	clock.hazards = hazards
+	add_child(clock)
 	add_child(hazards)
+	if _args.has("time"):
+		clock.t = float(_args.time)
 
 	terrain = TerrainBuilder.build()
+	if stream:
+		terrain.stream = stream
 	add_child(terrain)
 	factory = Factory.new()
 	factory.name = "Factory"
+	factory.clock = clock
 	add_child(factory)
 	factory.setup(terrain)
 
@@ -52,15 +122,22 @@ func _ready() -> void:
 	player.factory = factory
 	player.vt = factory.voxel_tool
 	player.hazards = hazards
+	player.clock = clock
 	player.lander_pos = LANDER_POS
 	add_child(player)
 	player.global_position = Vector3(0, 0.2, 7)
 	player.look_at_angles(deg_to_rad(8), deg_to_rad(4))
+	if not _pending_load.is_empty():
+		var pd: Dictionary = _pending_load.get("player", {})
+		var pos = pd.get("pos")
+		if pos is Array and pos.size() == 3:
+			player.global_position = Vector3(pos[0], pos[1], pos[2])
 	# The viewer makes the terrain load and mesh around the player.
-	var viewer := VoxelViewer.new()
-	viewer.view_distance = TerrainBuilder.VIEW_DISTANCE
+	viewer = VoxelViewer.new()
+	viewer.view_distance = Settings.view_distance
 	viewer.view_distance_vertical_ratio = 0.5
 	player.add_child(viewer)
+	Settings.changed.connect(func(): viewer.view_distance = Settings.view_distance)
 
 	if _args.has("cam"):
 		var c: PackedFloat64Array = PackedFloat64Array(Array(_args.cam.split(",")).map(func(s): return float(s)))
@@ -73,10 +150,21 @@ func _ready() -> void:
 		hazards.time_left = 999.0
 		hazards.intensity = 1.0
 
+	objectives = Objectives.new()
+	objectives.factory = factory
+	add_child(objectives)
+
 	hud = Hud.new()
 	hud.player = player
 	hud.hazards = hazards
+	hud.factory = factory
+	hud.clock = clock
+	hud.objectives = objectives
 	add_child(hud)
+	if _args.has("nohud"):
+		hud.visible = false
+		player.set_viewmodel_visible(false)
+	GameState.tier_changed.connect(_on_tier)
 	if not _args.has("autotest"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -104,26 +192,98 @@ func _make_lander() -> void:
 	lander.add_child(lamp)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if player == null:
+		return
 	if not _ready_done:
 		var area := AABB(player.global_position - Vector3(12, 6, 12), Vector3(24, 12, 24))
 		if terrain.is_area_meshed(area):
 			_ready_done = true
 			_on_world_ready()
+		return
+	if _save_enabled and not get_tree().paused:
+		_autosave_left -= delta
+		if _autosave_left <= 0.0:
+			save_now()
 
 
 func _on_world_ready() -> void:
-	# The lander came with one launch pad, set down on the flat landing site.
-	factory.place(Db.machine(&"launch_pad"), PAD_ORIGIN, 0, 0.0)
+	if _pending_load.is_empty():
+		# The lander came with one launch pad, set down on the flat landing site.
+		factory.place(Db.machine(&"launch_pad"), PAD_ORIGIN, 0, 0.0)
+		GameState.message.emit("Landed. Dig out ore with the hand drill, smelt it, and launch it from the pad. F1 for controls.")
+	else:
+		SaveGame.apply(self, _pending_load)
+		_pending_load = {}
+		GameState.message.emit("Welcome back. Containment tier %d." % GameState.tier)
 	if _args.has("demo"):
 		build_demo()
 	player.frozen = false
 	hud.hide_loading()
-	GameState.message.emit("Landed. Dig out ore with the hand drill, smelt it, and launch it from the pad. F1 for controls.")
-	if _args.has("autotest"):
+	if _save_enabled:
+		save_now(true)
+	if _args.has("savetest"):
+		_savetest()
+	elif _args.has("autotest"):
 		_autotest()
 	elif _args.has("shot"):
 		_screenshot()
+
+
+func _on_tier(_t: int) -> void:
+	Sfx.play("tier", -2.0)
+	if _save_enabled:
+		save_now()
+
+
+## Writes the save. Quiet saves show no message.
+func save_now(quiet := false) -> VoxelSaveCompletionTracker:
+	if not _save_enabled or not _ready_done or _saving:
+		return null
+	_autosave_left = AUTOSAVE_SECONDS
+	var tracker := SaveGame.write(self)
+	if not quiet:
+		hud.flash_saved()
+	return tracker
+
+
+func _pause() -> void:
+	if not _ready_done or menus.is_open():
+		return
+	get_tree().paused = true
+	menus.show_pause()
+
+
+func _resume() -> void:
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _quit_to_title() -> void:
+	await _save_and_wait()
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _quit() -> void:
+	await _save_and_wait()
+	get_tree().quit()
+
+
+func _save_and_wait() -> void:
+	var tracker := save_now(true)
+	if tracker == null:
+		return
+	_saving = true
+	var waited := 0
+	while not tracker.is_complete() and waited < 300:
+		await get_tree().process_frame
+		waited += 1
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_quit()
 
 
 func build_demo() -> void:
@@ -143,6 +303,8 @@ func build_demo() -> void:
 	hop._store(&"ferrite_ore", 40)
 	hop._store(&"malachite_ore", 20)
 	place.call(&"smelter", Vector2i(0, 3), 1)
+	place.call(&"solar_array", Vector2i(-1, 5), 0)
+	place.call(&"solar_array", Vector2i(0, 5), 0)
 	place.call(&"conveyor", Vector2i(1, 3), 0)
 	for z in [2, 1, 0, -1, -2, -3]:
 		place.call(&"conveyor", Vector2i(1, z), 0)
@@ -150,6 +312,15 @@ func build_demo() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if player == null:
+		return
+	if event.is_action_pressed("pause"):
+		_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("quicksave"):
+		save_now()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_F9: build_demo()
@@ -245,4 +416,40 @@ func _autotest() -> void:
 		print("FAIL: drill mined nothing")
 		ok = false
 	print("AUTOTEST ", "PASSED" if ok else "FAILED")
+	get_tree().quit(0 if ok else 1)
+
+
+const SAVETEST_HOLE := Vector3(6, -1.0, 14)
+
+
+func _savetest() -> void:
+	await get_tree().physics_frame
+	if _args.has("write"):
+		Digging.bite(factory.voxel_tool, SAVETEST_HOLE, 2.0)
+		GameState.add_item(&"ferrite_ore", 50)
+		GameState.add_item(&"malachite_ore", 20)
+		GameState.add_item(&"rock", 40)
+		factory.place(Db.machine(&"smelter"), Vector2i(3, 3), 1, 0.0)
+		factory.machine_at(Vector2i(3, 3)).interact()
+		clock.t = 0.55
+		player.global_position = Vector3(4, 0.5, 9)
+		print("savetest wrote: inventory %s, machines %d, hole %.2f" % [GameState.inventory, factory.machines.size(),
+			factory.voxel_tool.get_voxel_f(SAVETEST_HOLE)])
+		await _save_and_wait()
+		get_tree().quit()
+		return
+	var ok := true
+	var hole := factory.voxel_tool.get_voxel_f(SAVETEST_HOLE)
+	var sm: Machine = factory.machine_at(Vector2i(3, 3))
+	print("savetest read: inventory %s, machines %d, hole %.2f, clock %.2f, player %s" % [GameState.inventory,
+		factory.machines.size(), hole, clock.t, player.global_position])
+	if hole < 0.0:
+		print("FAIL: dug hole came back solid"); ok = false
+	if not sm is Smelter:
+		print("FAIL: smelter missing"); ok = false
+	else:
+		print("  smelter: ", sm.describe().replace("\n", " | "))
+	if GameState.count(&"rock") != 40 or absf(clock.t - 0.55) > 0.01:
+		print("FAIL: game state not restored"); ok = false
+	print("SAVETEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)

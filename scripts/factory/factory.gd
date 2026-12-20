@@ -20,6 +20,9 @@ var kinds := {
 	&"smelter": Smelter,
 	&"drill": DrillRig,
 	&"launch_pad": LaunchPad,
+	&"solar": SolarArray,
+	&"generator": LumenGenerator,
+	&"battery": Battery,
 }
 
 var terrain: VoxelTerrain
@@ -28,6 +31,17 @@ var map: Dictionary = {}          # Vector2i -> Machine
 var machines: Array[Machine] = []
 var views: Dictionary = {}        # Machine -> MachineView
 var _acc := 0.0
+var clock: DayCycle
+
+## The lander's own reactor, so a first smelter always runs.
+const LANDER_KW := 6.0
+## Share of wanted power machines are getting this tick, 0..1.
+var power_ratio := 1.0
+var power_wanted := 0.0
+var power_supplied := 0.0
+var generator_load := 0.0
+## Positive when batteries are charging, negative when they are carrying the grid.
+var battery_flow := 0.0
 
 
 func setup(t: VoxelTerrain) -> void:
@@ -122,8 +136,45 @@ func _physics_process(delta: float) -> void:
 	_acc += delta
 	while _acc >= TICK:
 		_acc -= TICK
+		_balance_power()
 		for m in machines:
 			m.tick(TICK)
+
+
+## Shares the site grid out. Everything built is on one grid through the
+## lander, so there are no cables to lay (see docs/prototype-notes.md).
+func _balance_power() -> void:
+	var supply := LANDER_KW
+	var demand := 0.0
+	var batteries: Array[Battery] = []
+	for m in machines:
+		supply += m.power_supply()
+		demand += m.power_draw()
+		if m is Battery:
+			batteries.append(m)
+	power_wanted = demand
+	power_supplied = supply
+	generator_load = clampf(demand / maxf(supply, 0.01), 0.0, 1.0)
+	var net := supply - demand
+	battery_flow = 0.0
+	if net >= 0.0:
+		power_ratio = 1.0
+		for b in batteries:
+			var add := minf(minf(Battery.RATE_KW, net / batteries.size()) * TICK, Battery.CAPACITY_KJ - b.charge)
+			b.charge += add
+			battery_flow += add / TICK
+	else:
+		var deficit := -net
+		var avail := 0.0
+		for b in batteries:
+			avail += minf(Battery.RATE_KW, b.charge / TICK)
+		var give := minf(deficit, avail)
+		if avail > 0.0:
+			for b in batteries:
+				var share := minf(Battery.RATE_KW, b.charge / TICK) / avail
+				b.charge = maxf(0.0, b.charge - give * share * TICK)
+		battery_flow = -give
+		power_ratio = clampf((supply + give) / maxf(demand, 0.001), 0.0, 1.0)
 
 
 ## A see-through copy of a machine's model for placement previews.

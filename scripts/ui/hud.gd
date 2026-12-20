@@ -10,6 +10,9 @@ const TEXT := Color(0.86, 0.9, 0.9)
 
 var player: Player
 var hazards: Hazards
+var factory: Factory
+var clock: DayCycle
+var objectives: Objectives
 
 var _tier_label: Label
 var _tier_bar: ProgressBar
@@ -28,6 +31,12 @@ var _build_panel: PanelContainer
 var _help: PanelContainer
 var _loading: ColorRect
 var _crosshair: Control
+var _grid_label: Label
+var _grid_bar: ProgressBar
+var _clock_label: Label
+var _goal: Label
+var _goal_panel: PanelContainer
+var _saved: Label
 
 
 func _ready() -> void:
@@ -43,6 +52,15 @@ func _ready() -> void:
 	_tier_label = _label(v, "CONTAINMENT TIER 0", 17)
 	_tier_bar = _bar(v, ACCENT)
 	_tier_needs = _label(v, "", 13, TEXT.darkened(0.15))
+	_goal_panel = PanelContainer.new()
+	_goal_panel.add_theme_stylebox_override("panel", _style(ACCENT.darkened(0.2), Color(0.12, 0.08, 0.04, 0.75)))
+	v.add_child(_goal_panel)
+	var gv := VBoxContainer.new()
+	_goal_panel.add_child(gv)
+	_label(gv, "NEXT", 12, ACCENT)
+	_goal = _label(gv, "", 14)
+	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_goal.custom_minimum_size.x = 270
 
 	# Top right: terrain consumed, suit power, storm.
 	var tr := _panel(root, Control.PRESET_TOP_RIGHT, Vector2(-20, 20), Vector2(280, 0))
@@ -54,6 +72,9 @@ func _ready() -> void:
 	_power_label = _label(v2, "SUIT POWER", 13, TEXT.darkened(0.2))
 	_power_bar = _bar(v2, Color(0.35, 0.85, 0.95))
 	_storm_label = _label(v2, "", 14, Color(0.8, 0.65, 1.0))
+	_clock_label = _label(v2, "", 14, TEXT.darkened(0.1))
+	_grid_label = _label(v2, "SITE POWER", 13, TEXT.darkened(0.2))
+	_grid_bar = _bar(v2, Color(0.95, 0.85, 0.3))
 
 	# Bottom left: the pack.
 	var bl := _panel(root, Control.PRESET_BOTTOM_LEFT, Vector2(20, -20), Vector2(230, 0))
@@ -116,6 +137,11 @@ func _ready() -> void:
 	_label(_help, HELP_TEXT, 15)
 	_help.visible = false
 
+	_saved = _label(root, "Saved", 15, Color(0.7, 1.0, 0.75))
+	_saved.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_saved.position += Vector2(-90, -40)
+	_saved.modulate.a = 0.0
+
 	_loading = ColorRect.new()
 	_loading.color = Color(0.03, 0.05, 0.06)
 	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -133,11 +159,21 @@ WASD move   Shift sprint   Space jump, hold in the air to jetpack
    RMB to cut it one step lower. Fills holes with rock from your pack.
 3 Build: wheel to choose, R to rotate, LMB to place, RMB to take down.
 E use a machine (tip ore in, take goods out, load the launch pad)
-G dump the rock in your pack     F1 this help     Esc free the mouse
+G dump the rock in your pack     F headlamp     F1 this help
+Esc pause and settings     F5 save (it also saves every 2 minutes)
 
 Smelt ore into plate, coil and cells, and launch them from the pad.
 Every delivery adds a containment station and pushes the black hole back.
-Ion storms drain suit power in the open: get under rock or to the lander."""
+Ion storms drain suit power in the open: get under rock or to the lander.
+Machines share the site's power: solar by day, batteries for the night,
+lumen generators once you reach tier 2."""
+
+
+func flash_saved() -> void:
+	var tw := create_tween()
+	_saved.modulate.a = 1.0
+	tw.tween_interval(1.2)
+	tw.tween_property(_saved, "modulate:a", 0.0, 0.8)
 
 
 func hide_loading() -> void:
@@ -211,6 +247,7 @@ func _bar(parent: Node, color: Color) -> ProgressBar:
 
 
 func _on_message(text: String) -> void:
+	Sfx.play("message", -14.0)
 	var l := _label(_messages, text, 16, Color(1.0, 0.92, 0.75))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
@@ -252,7 +289,26 @@ func _process(_delta: float) -> void:
 			Hazards.Phase.WARNING: _storm_label.text = "ION STORM IN %d s" % int(hazards.time_left)
 			Hazards.Phase.STORM: _storm_label.text = "ION STORM  %d s left" % int(hazards.time_left)
 
-	var lines: Array[String] = ["PACK  %d / %d" % [GameState.pack_total(), GameState.PACK_CAPACITY]]
+	if clock:
+		_clock_label.text = "%s  %s" % [clock.clock_text(), "night" if clock.is_night() else "day"]
+	if factory:
+		var supplied := factory.power_supplied
+		var wanted := factory.power_wanted
+		var batt := ""
+		var cap := 0.0
+		var stored := 0.0
+		for m in factory.machines:
+			if m is Battery:
+				cap += Battery.CAPACITY_KJ
+				stored += m.charge
+		if cap > 0.0:
+			batt = "   battery %d%%" % int(100.0 * stored / cap)
+		_grid_label.text = "SITE POWER %d / %d kW%s" % [int(round(supplied)), int(round(wanted)), batt]
+		_grid_bar.value = factory.power_ratio
+	if objectives:
+		_goal.text = objectives.current()
+
+	var lines: Array[String] = ["PACK  %d / %d" % [GameState.pack_total(), GameState.pack_capacity()]]
 	var ids := GameState.inventory.keys()
 	ids.sort()
 	for id in ids:

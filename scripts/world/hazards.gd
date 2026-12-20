@@ -34,7 +34,14 @@ var storm := {
 }
 
 
+var _wind_snd: AudioStreamPlayer
+
+
 func _ready() -> void:
+	_wind_snd = AudioStreamPlayer.new()
+	_wind_snd.stream = Sfx.streams.get("wind_loop")
+	_wind_snd.bus = "SFX"
+	add_child(_wind_snd)
 	_bolt_mat = StandardMaterial3D.new()
 	_bolt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_bolt_mat.albedo_color = Color(2.2, 1.8, 3.2)
@@ -120,7 +127,13 @@ func _apply_look(delta: float) -> void:
 			_strike()
 	_bolt.visible = _flash > 0.5
 	sky.sun.light_energy = lerpf(sky.calm.sun_energy, storm.sun_energy, t) + _flash * 2.5
-	sky.sun.light_color = Color(1.0, 0.9, 0.78).lerp(Color(0.8, 0.7, 1.0), maxf(t * 0.6, _flash))
+	sky.sun.light_color = (sky.calm.get("sun_color", Color(1.0, 0.9, 0.78)) as Color).lerp(Color(0.8, 0.7, 1.0), maxf(t * 0.6, _flash))
+
+	_wind_snd.volume_db = linear_to_db(maxf(t, 0.001)) - 4.0
+	if t > 0.02 and not _wind_snd.playing:
+		_wind_snd.play()
+	elif t <= 0.02 and _wind_snd.playing:
+		_wind_snd.stop()
 
 	var cam := get_viewport().get_camera_3d()
 	_wind.emitting = t > 0.5
@@ -130,6 +143,7 @@ func _apply_look(delta: float) -> void:
 
 ## A jagged bolt somewhere out on the horizon.
 func _strike() -> void:
+	Sfx.play("thunder", randf_range(-9.0, -3.0), randf_range(0.8, 1.15))
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
@@ -148,3 +162,13 @@ func _strike() -> void:
 		p = q
 	im.surface_end()
 	_bolt.mesh = im
+
+
+func save_state() -> Dictionary:
+	return {"phase": phase, "time_left": time_left}
+
+
+func load_state(d: Dictionary) -> void:
+	phase = int(d.get("phase", Phase.CALM)) as Phase
+	time_left = d.get("time_left", CALM_SECONDS)
+	intensity = 1.0 if phase == Phase.STORM else 0.0

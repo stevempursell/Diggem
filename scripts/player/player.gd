@@ -27,6 +27,7 @@ var factory: Factory
 var vt: VoxelTool
 var hazards: Hazards
 var lander_pos := Vector3.ZERO
+var clock: DayCycle
 var frozen := true
 
 var camera: Camera3D
@@ -58,6 +59,11 @@ var _shelter_timer := 0.0
 var _jetting := false
 var _empty_warned := false
 var _jet_fx: CPUParticles3D
+var _drill_snd: AudioStreamPlayer
+var _jet_snd: AudioStreamPlayer
+var _step_phase := 0.0
+var headlamp: SpotLight3D
+var _was_night := false
 
 
 func _ready() -> void:
@@ -73,7 +79,7 @@ func _ready() -> void:
 
 	camera = Camera3D.new()
 	camera.position.y = 1.62
-	camera.fov = 78.0
+	camera.fov = Settings.fov
 	camera.near = 0.04
 	camera.far = 1400.0
 	add_child(camera)
@@ -121,6 +127,29 @@ func _ready() -> void:
 	_jet_fx.emitting = false
 	add_child(_jet_fx)
 
+	_drill_snd = AudioStreamPlayer.new()
+	_drill_snd.stream = Sfx.streams.get("drill_loop")
+	_drill_snd.bus = "SFX"
+	_drill_snd.volume_db = -9.0
+	add_child(_drill_snd)
+	_jet_snd = AudioStreamPlayer.new()
+	_jet_snd.stream = Sfx.streams.get("jet_loop")
+	_jet_snd.bus = "SFX"
+	_jet_snd.volume_db = -12.0
+	add_child(_jet_snd)
+
+	headlamp = SpotLight3D.new()
+	headlamp.light_color = Color(1.0, 0.93, 0.8)
+	headlamp.light_energy = 3.0
+	headlamp.spot_range = 34.0
+	headlamp.spot_angle = 32.0
+	headlamp.spot_attenuation = 0.6
+	headlamp.shadow_enabled = true
+	headlamp.position = Vector3(0.15, 0.1, 0)
+	headlamp.visible = false
+	camera.add_child(headlamp)
+	Settings.changed.connect(func(): camera.fov = Settings.fov)
+
 
 func _prepare_viewmodel(n: Node) -> void:
 	if n is GeometryInstance3D:
@@ -139,8 +168,10 @@ func look_at_angles(yaw: float, pitch: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotation.y -= event.relative.x * MOUSE_SENS
-		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENS, -1.5, 1.5)
+		var sens := MOUSE_SENS * Settings.mouse_sensitivity
+		rotation.y -= event.relative.x * sens
+		var dy: float = event.relative.y * (-1.0 if Settings.invert_y else 1.0)
+		_pitch = clampf(_pitch - dy * sens, -1.5, 1.5)
 		camera.rotation.x = _pitch
 	elif event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -153,8 +184,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				MOUSE_BUTTON_RIGHT: _try_remove()
 				MOUSE_BUTTON_WHEEL_UP: _cycle_build(-1)
 				MOUSE_BUTTON_WHEEL_DOWN: _cycle_build(1)
-	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("headlamp"):
+		headlamp.visible = not headlamp.visible
+		Sfx.play("ui", -8.0, 1.4 if headlamp.visible else 0.9)
 	elif event.is_action_pressed("tool_drill"):
 		_set_tool(Tool.DRILL)
 	elif event.is_action_pressed("tool_grader"):
@@ -168,18 +200,30 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("dump_rock"):
 		var n := GameState.count(&"rock")
 		if n > 0:
+			Sfx.play("remove", -6.0, 1.3)
 			GameState.remove_item(&"rock", n)
 			GameState.message.emit("Dumped %d rock" % n)
 
 
+var _vm_hidden := false
+
+
+func set_viewmodel_visible(v: bool) -> void:
+	_vm_hidden = not v
+	_viewmodel.visible = v and tool != Tool.BUILD
+
+
 func _set_tool(t: Tool) -> void:
+	if t != tool and is_inside_tree():
+		Sfx.play("ui", -10.0, 0.8 + 0.15 * int(t))
 	tool = t
-	_viewmodel.visible = t != Tool.BUILD
+	_viewmodel.visible = t != Tool.BUILD and not _vm_hidden
 	if t != Tool.BUILD:
 		_clear_ghost()
 
 
 func _cycle_build(step: int) -> void:
+	Sfx.play("ui", -12.0, 1.2)
 	build_index = wrapi(build_index + step, 0, Db.machines.size())
 
 
@@ -195,6 +239,32 @@ func _physics_process(delta: float) -> void:
 		Tool.GRADER: _use_grader(delta, hit)
 		Tool.BUILD: _update_ghost(hit)
 	_animate_viewmodel(delta)
+	_sounds()
+	_auto_headlamp()
+
+
+func _sounds() -> void:
+	var drilling := _vm_kick > 0.5 and tool != Tool.BUILD
+	if drilling != _drill_snd.playing:
+		if drilling:
+			_drill_snd.play()
+		else:
+			_drill_snd.stop()
+	_drill_snd.pitch_scale = 1.0 if tool == Tool.DRILL else 0.7
+	if _jetting != _jet_snd.playing:
+		if _jetting:
+			_jet_snd.play()
+		else:
+			_jet_snd.stop()
+
+
+func _auto_headlamp() -> void:
+	if clock == null:
+		return
+	var night := clock.is_night()
+	if night != _was_night:
+		_was_night = night
+		headlamp.visible = night
 
 
 func _move(delta: float) -> void:
@@ -221,6 +291,9 @@ func _move(delta: float) -> void:
 		velocity = Vector3.ZERO
 	if is_on_floor() and horizontal.length() > 0.5:
 		_bob += delta * horizontal.length() * 1.6
+		if floori(_bob / PI) != floori(_step_phase / PI):
+			Sfx.play("step", -14.0, randf_range(0.85, 1.15))
+		_step_phase = _bob
 
 
 func _suit(delta: float) -> void:
@@ -292,6 +365,8 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	_bite_timer = t.interval * slow
 	var center: Vector3 = hit.position - hit.normal * t.radius * 0.35
 	var got := Digging.bite(vt, center, t.radius)
+	if not got.is_empty():
+		Sfx.play("bite", -8.0, randf_range(0.85, 1.2))
 	GameState.suit_power = maxf(0.0, GameState.suit_power - t.power_per_bite)
 	_collect(got)
 	var best := &"rock"
@@ -306,7 +381,11 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 func _collect(got: Dictionary) -> void:
 	var lost := 0
 	for id in got:
-		lost += got[id] - GameState.add_item(id, got[id])
+		var fit := GameState.add_item(id, got[id])
+		lost += got[id] - fit
+		if id != &"rock" and fit > 0:
+			GameState.stat("ore_dug", fit)
+			Sfx.play("pickup", -10.0, randf_range(0.95, 1.1))
 	if lost > 0:
 		GameState.message.emit("Pack full. Tip ore into a hopper or smelter, or dump rock with G.")
 
@@ -382,15 +461,20 @@ func _update_ghost(hit: Dictionary) -> void:
 
 func _try_place() -> void:
 	if _ghost_def == null or not _ghost_ok:
+		Sfx.play("deny", -8.0)
 		return
 	if not GameState.pay(_ghost_def.cost):
+		Sfx.play("deny", -8.0)
+		GameState.message.emit("Not enough materials for the %s" % _ghost_def.display_name.to_lower())
 		return
 	factory.place(_ghost_def, _ghost_origin, build_dir, _ghost_y)
+	Sfx.play_at("place", Vector3(_ghost.global_position), get_parent())
 
 
 func _try_remove() -> void:
 	var m := _machine_from(_aim())
 	if m:
+		Sfx.play_at("remove", m.center(), get_parent())
 		factory.remove(m)
 		GameState.message.emit("Took down the %s" % m.def.display_name.to_lower())
 
@@ -400,6 +484,7 @@ func _interact() -> void:
 	var m := _machine_from(hit)
 	if m and camera.global_position.distance_to(hit.position) < INTERACT_RANGE:
 		var text := m.interact()
+		Sfx.play("ui", -8.0, 1.1)
 		if text:
 			GameState.message.emit(text)
 

@@ -7,7 +7,9 @@ signal tier_changed(tier: int)
 signal delivery_changed
 signal message(text: String)
 
-const PACK_CAPACITY := 400
+## The suit grows with each tier: bigger pack, more power.
+func pack_capacity() -> int:
+	return 400 + 100 * tier
 
 var inventory: Dictionary = {}   # item id -> count
 ## Tiers completed so far. The player is working toward tier `tier + 1`.
@@ -21,6 +23,12 @@ var terrain_consumed := 0.0
 ## Black hole size, where 1.0 is its size at landing. Grows slowly, shrinks with deliveries.
 var black_hole_size := 1.0
 var play_time := 0.0
+## Running counts the guided objectives read: ore_dug, goods_made, machine_fed, lumen_made.
+var stats: Dictionary = {}
+
+
+func stat(key: String, n := 1) -> void:
+	stats[key] = stats.get(key, 0) + n
 
 
 func _process(delta: float) -> void:
@@ -41,7 +49,7 @@ func pack_total() -> int:
 
 
 func pack_space() -> int:
-	return maxi(0, PACK_CAPACITY - pack_total())
+	return maxi(0, pack_capacity() - pack_total())
 
 
 ## Adds up to `n` items and returns how many fitted.
@@ -117,6 +125,7 @@ func delivery_progress() -> float:
 func complete_tier() -> void:
 	black_hole_size = maxf(0.4, black_hole_size * (1.0 - Db.tier_shrink(tier)))
 	tier += 1
+	max_suit_power = 100.0 + 20.0 * tier
 	delivered.clear()
 	tier_changed.emit(tier)
 	delivery_changed.emit()
@@ -128,8 +137,8 @@ func complete_tier() -> void:
 		if t.unlock_tier == tier:
 			unlocks.append(t.display_name)
 	var text := "Containment tier %d reached." % tier
-	if unlocks:
-		text += " Unlocked: " + ", ".join(unlocks)
+	unlocks.append("+100 pack space, +20 suit power")
+	text += " Unlocked: " + ", ".join(unlocks)
 	message.emit(text)
 
 
@@ -139,3 +148,46 @@ func hand_tool() -> HandToolDef:
 		if t.unlock_tier <= tier:
 			best = t
 	return best
+
+
+## Back to a fresh landing.
+func reset() -> void:
+	inventory.clear()
+	tier = 0
+	max_suit_power = 100.0
+	delivered.clear()
+	suit_power = max_suit_power
+	terrain_consumed = 0.0
+	black_hole_size = 1.0
+	play_time = 0.0
+	stats.clear()
+	inventory_changed.emit()
+	delivery_changed.emit()
+
+
+func save_state() -> Dictionary:
+	return {
+		"inventory": Machine.ids_to_json(inventory),
+		"tier": tier,
+		"delivered": Machine.ids_to_json(delivered),
+		"suit_power": suit_power,
+		"terrain_consumed": terrain_consumed,
+		"black_hole_size": black_hole_size,
+		"play_time": play_time,
+		"stats": stats,
+	}
+
+
+func load_state(d: Dictionary) -> void:
+	inventory = Machine.ids_from_json(d.get("inventory", {}))
+	tier = int(d.get("tier", 0))
+	max_suit_power = 100.0 + 20.0 * tier
+	delivered = Machine.ids_from_json(d.get("delivered", {}))
+	suit_power = d.get("suit_power", max_suit_power)
+	terrain_consumed = d.get("terrain_consumed", 0.0)
+	black_hole_size = d.get("black_hole_size", 1.0)
+	play_time = d.get("play_time", 0.0)
+	stats = d.get("stats", {})
+	inventory_changed.emit()
+	delivery_changed.emit()
+	tier_changed.emit(tier)

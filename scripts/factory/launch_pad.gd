@@ -70,3 +70,12 @@ func rocket_height() -> float:
 		State.RETURNING:
 			return 1.0 - clampf(timer / RETURN_SECONDS, 0.0, 1.0)
 	return 0.0
+
+
+func save_state() -> Dictionary:
+	return {"state": state, "timer": timer}
+
+
+func load_state(d: Dictionary) -> void:
+	state = int(d.get("state", State.LOADING)) as State
+	timer = d.get("timer", 0.0)
