@@ -200,9 +200,78 @@ func _beam(a: Vector3, b: Vector3, m: Material) -> void:
 	beam.transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
 
 
+## Far mesas past the edge of the loaded terrain, so the world ends in a
+## skyline instead of a flat cut. Two rings: a darker near one and a paler far
+## one that the fog pushes back. They follow the camera, so they never get closer.
+var skyline: Node3D
+var _skyline_mats: Array[StandardMaterial3D] = []
+var _skyline_rock: Array[Color] = []
+var _skyline_haze: Array[float] = []
+
+
+func _build_skyline() -> void:
+	skyline = Node3D.new()
+	skyline.name = "Skyline"
+	add_child(skyline)
+	_skyline_ring(470.0, 260, 11, Color(0.34, 0.31, 0.35), 18.0, 62.0, 0.35)
+	_skyline_ring(640.0, 300, 29, Color(0.36, 0.36, 0.42), 35.0, 105.0, 0.55)
+
+
+func _skyline_ring(radius: float, segments: int, seed_value: int, color: Color, lo: float, hi: float, haze: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	# Mesa profile: runs of flat tops at random heights, with short steep steps between.
+	var heights := PackedFloat32Array()
+	var h := rng.randf_range(lo, hi)
+	var run := 0
+	for i in segments:
+		if run <= 0:
+			run = rng.randi_range(3, 12)
+			h = rng.randf_range(lo, hi) if rng.randf() < 0.75 else lo * 0.4
+		heights.append(h + rng.randf_range(-1.5, 1.5))
+		run -= 1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segments:
+		var a0 := TAU * i / segments
+		var a1 := TAU * (i + 1) / segments
+		var p0 := Vector3(cos(a0), 0, sin(a0)) * radius
+		var p1 := Vector3(cos(a1), 0, sin(a1)) * radius
+		var t0 := p0 + Vector3(0, heights[i], 0)
+		var t1 := p1 + Vector3(0, heights[(i + 1) % segments], 0)
+		var b0 := p0 + Vector3(0, -60, 0)
+		var b1 := p1 + Vector3(0, -60, 0)
+		var shade := Color.WHITE * rng.randf_range(0.9, 1.08)
+		shade.a = 1.0
+		st.set_color(shade)
+		for v in [b0, t0, t1, b0, t1, b1]:
+			st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.disable_fog = true
+	mi.material_override = m
+	_skyline_mats.append(m)
+	_skyline_rock.append(color)
+	_skyline_haze.append(haze)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 2000.0
+	skyline.add_child(mi)
+
+
 func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
+	if skyline == null:
+		_build_skyline()
 	if cam:
+		skyline.global_position = Vector3(cam.global_position.x, 0.0, cam.global_position.z)
+	# Lit like the land, hazed toward the current fog, so it sits behind the terrain at any hour.
+	var light := clampf(sun.light_energy / 1.5, 0.0, 1.0) * 0.7 + 0.3
+	for i in _skyline_mats.size():
+		_skyline_mats[i].albedo_color = (_skyline_rock[i] * light).lerp(env.fog_light_color, _skyline_haze[i])
 		hole_root.global_position = cam.global_position + HOLE_DIR.normalized() * HOLE_DISTANCE
 	hole_root.look_at(hole_root.global_position + HOLE_DIR, Vector3.UP)
 	hole_scaled.scale = Vector3.ONE * GameState.black_hole_size
