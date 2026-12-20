@@ -17,16 +17,16 @@ Steve chose Godot 4 with Zylann's Voxel Tools (godot_voxel) on 2026-12-19, over 
 
 ## Where things stand
 
-The first playable prototype is in `scenes/main.tscn` (built in code by `scripts/main.gd`). It has smooth Transvoxel terrain with banded ore veins, first-person hand mining, a Grader for levelling build cells, a 2 m build grid with drill rig, conveyor, hopper, smelter and launch pad, containment tiers that shrink the black hole in the sky, ion storms and suit power. `docs/prototype-notes.md` lists the design calls made for it and what is still missing. The old blocky test is still in `scenes/dig_test.tscn`.
+The alpha is in `scenes/main.tscn` (built in code by `scripts/main.gd`). It opens on a title screen and has smooth Transvoxel terrain with banded ore veins, first-person hand mining, a Grader for levelling build cells, a 2 m build grid (drill rig, conveyor, hopper, smelter, launch pad, solar array, battery, lumen generator, assembler), a site-wide power grid, containment tiers that shrink the black hole in the sky, a 15 minute day and night, ion storms, tidal quakes, suit power, guided objectives, synthesised sound, settings, a pause menu and saving. `docs/prototype-notes.md` lists the design calls and what is still missing. The old blocky test is still in `scenes/dig_test.tscn`.
 
-Code is split into `scripts/world` (terrain, geology, sky, storms), `scripts/factory` (machine simulation in plain classes, drawn by `MachineView`), `scripts/player`, `scripts/ui`. Game data lives in `data/` as .tres files and is loaded by the `Db` autoload; progress lives in the `GameState` autoload. `scripts/world/geology.gd` and `shaders/terrain.gdshader` run the same ore maths and must be changed together. Props are made by `tools/blender/make_props.py` (run Blender in the background with it) and exported to `assets/models`.
+Code is split into `scripts/world` (terrain, geology, sky, day cycle, storms, quakes), `scripts/factory` (machine simulation in plain classes, drawn by `MachineView`), `scripts/player`, `scripts/ui` (HUD, menus), `scripts/audio`. Autoloads: `Db` loads game data from `data/` (.tres files); `GameState` holds progress; `Settings` holds player options in `user://settings.cfg`; `Sfx` synthesises and plays every sound. `scripts/save_game.gd` writes `user://save` (terrain through `VoxelStreamSQLite`, the rest as JSON). `scripts/world/geology.gd` and `shaders/terrain.gdshader` run the same ore maths and must be changed together. Props are made by `tools/blender/make_props.py` (run Blender in the background with it) and exported to `assets/models`.
 
 Only the Windows and Linux x86_64 Voxel Tools binaries are kept in `addons/zylann.voxel/bin`; add the others from the release zip if we ever build for another platform.
 
 To check the game without the editor, run the console exe headless for errors, or save a screenshot:
 `Godot_v4.7.2-stable_win64_console.exe --path F:\Dev\Diggem -- --shot=C:\path\out.png`
 
-Run with `-- --autotest` headless to check digging, grading, the factory and a launch. `tools/shot.sh [args]` saves a screenshot as the next numbered frame in `timelapse/`: Steve wants a frame kept at every visible step so the build can be cut into a timelapse. The other game options are listed at the top of `scripts/main.gd`.
+Run with `-- --autotest` headless to check digging, grading, the factory, power, a launch and the assembler, and `-- --savetest=write` then `-- --savetest=check` to check a save round trip (it uses its own slot). Test and screenshot options skip the title screen and use a throwaway world that is never saved. `tools/shot.sh [args]` saves a screenshot as the next numbered frame in `timelapse/`: Steve wants a frame kept at every visible step so the build can be cut into a timelapse. The other game options are listed at the top of `scripts/main.gd`.
 
 ## This machine
 

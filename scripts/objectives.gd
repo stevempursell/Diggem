@@ -33,6 +33,10 @@ var steps: Array[Dictionary] = [
 		"done": func(): return GameState.stats.get("lumen_made", 0) >= 1},
 	{"text": "Reach containment tier 3. Lumen generators burn cells for power day and night.",
 		"done": func(): return GameState.tier >= 3},
+	{"text": "Build an assembler. It combines plate, coil and a lumen cell into a containment core.",
+		"done": func(): return _has(Assembler)},
+	{"text": "Make containment cores and deliver them to reach tier 4.",
+		"done": func(): return GameState.tier >= 4},
 	{"text": "Keep the deliveries coming. The black hole never stops growing.",
 		"done": func(): return false},
 ]

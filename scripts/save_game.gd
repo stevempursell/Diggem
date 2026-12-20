@@ -59,6 +59,7 @@ static func write(main: Node) -> VoxelSaveCompletionTracker:
 		"clock": main.clock.save_state() if main.clock else {},
 		"machines": machines,
 		"objectives": main.objectives.save_state() if main.objectives else {},
+		"quakes": main.quakes.save_state() if main.quakes else {},
 	}
 	var f := FileAccess.open(GAME_FILE, FileAccess.WRITE)
 	f.store_string(JSON.stringify(d, "\t"))
@@ -95,3 +96,5 @@ static func apply(main: Node, d: Dictionary) -> void:
 		main.clock.load_state(d.get("clock", {}))
 	if main.objectives:
 		main.objectives.load_state(d.get("objectives", {}))
+	if main.quakes:
+		main.quakes.load_state(d.get("quakes", {}))

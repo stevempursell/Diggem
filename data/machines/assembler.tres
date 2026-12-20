@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MachineDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/assembler.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"assembler"
+display_name = "Assembler"
+description = "Builds containment cores from 2 ferrite plate, 2 copper coil and 1 lumen cell. Takes input on any side, outputs from the front. Draws 10 kW."
+kind = &"assembler"
+model = ExtResource("2")
+footprint = Vector2i(1, 1)
+cost = { &"ferrite_plate": 20, &"copper_coil": 12, &"lumen_cell": 4 }
+unlock_tier = 3
+hotkey_order = 9
+collision_height = 2.1

@@ -318,7 +318,26 @@ def battery():
     export("battery")
 
 
-ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander, solar_array, lumen_generator, battery)
+def assembler():
+    """Workbench under a gantry: a spinning arm builds containment cores. Output at +Y."""
+    root = empty("Assembler")
+    box("Base", (1.9, 1.9, 0.3), (0, 0, 0.15), "grey", 0.04, parent=root)
+    box("Bench", (1.5, 1.3, 0.7), (0, -0.1, 0.65), "green", 0.05, parent=root)
+    box("Top", (1.6, 1.4, 0.1), (0, -0.1, 1.05), "grey_light", 0.02, parent=root)
+    for x in (-0.8, 0.8):
+        box(f"Leg{x}", (0.16, 0.16, 1.7), (x, -0.75, 1.15), "orange", 0.02, parent=root)
+    box("Beam", (1.8, 0.2, 0.2), (0, -0.75, 2.0), "orange", 0.02, parent=root)
+    spin = empty("SpinUpArm", (0, -0.1, 1.75))
+    spin.parent = root
+    box("Arm", (0.9, 0.14, 0.14), (0.3, 0, 0), "grey", 0.02, parent=spin)
+    cyl("Tool", 0.07, 0.5, (0.7, 0, -0.25), "dark", verts=6, parent=spin)
+    cyl("Core", 0.22, 0.32, (0, -0.1, 1.27), "lamp", verts=8, parent=root)
+    box("Chute", (0.7, 0.35, 0.3), (0, 0.8, 0.6), "green_dark", 0.03, parent=root)
+    box("Light", (0.3, 0.06, 0.12), (0, 0.98, 0.85), "charge", 0.0, parent=root)
+    export("assembler")
+
+
+ALL = (hand_drill, drill_rig, conveyor, hopper, smelter, launch_pad, rocket, lander, solar_array, lumen_generator, battery, assembler)
 
 if __name__ == "__main__":
     import sys

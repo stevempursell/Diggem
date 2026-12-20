@@ -23,6 +23,7 @@ var kinds := {
 	&"solar": SolarArray,
 	&"generator": LumenGenerator,
 	&"battery": Battery,
+	&"assembler": Assembler,
 }
 
 var terrain: VoxelTerrain

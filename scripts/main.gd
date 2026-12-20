@@ -17,10 +17,13 @@ extends Node3D
 ##   --run=SECONDS      let the factory run this long before the screenshot
 ##   --nohud            hide the HUD (for title art)
 ##   --title            show the title screen in a screenshot
+##   --quake            set off a tidal quake as soon as the world is ready
+##   --showcase         place one of every machine in a row, east of the pad
+##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
 ##   --autotest         headless check of digging and the factory; prints results
 ##   --savetest=write|check   headless save round trip in its own slot (run write, then check)
 ## Keys: Esc pause, F5 quicksave, F1 controls.
-## Debug keys: F9 demo factory, F10 next storm phase, F11 free ore.
+## Debug keys: F9 demo factory, F10 next storm phase, F11 free ore, F12 tidal quake.
 
 const LANDER_POS := Vector3(-9, 0, -3)
 const PAD_ORIGIN := Vector2i(1, -5)
@@ -34,6 +37,7 @@ var sky: SkyRig
 var hazards: Hazards
 var clock: DayCycle
 var objectives: Objectives
+var quakes: Quakes
 var menus: Menus
 var viewer: VoxelViewer
 var _args := {}
@@ -43,6 +47,9 @@ var _saving := false
 var _save_enabled := false
 var _pending_load := {}
 var _autosave_left := AUTOSAVE_SECONDS
+var _fps_timer := 0.0
+var _fps_total := 0.0
+var _fps_samples: Array[float] = []
 
 
 func _ready() -> void:
@@ -150,6 +157,13 @@ func _start(mode: String) -> void:
 		hazards.time_left = 999.0
 		hazards.intensity = 1.0
 
+	quakes = Quakes.new()
+	quakes.player = player
+	quakes.factory = factory
+	quakes.hazards = hazards
+	quakes.lander_pos = LANDER_POS
+	add_child(quakes)
+
 	objectives = Objectives.new()
 	objectives.factory = factory
 	add_child(objectives)
@@ -201,6 +215,8 @@ func _process(delta: float) -> void:
 			_ready_done = true
 			_on_world_ready()
 		return
+	if _args.has("fps"):
+		_fps_log(delta)
 	if _save_enabled and not get_tree().paused:
 		_autosave_left -= delta
 		if _autosave_left <= 0.0:
@@ -218,7 +234,27 @@ func _on_world_ready() -> void:
 		GameState.message.emit("Welcome back. Containment tier %d." % GameState.tier)
 	if _args.has("demo"):
 		build_demo()
+	if _args.has("showcase"):
+		var spots := [Vector2i(-4, 1), Vector2i(-2, 1), Vector2i(0, 1), Vector2i(2, 1), Vector2i(4, 1),
+			Vector2i(-3, -1), Vector2i(-1, -1), Vector2i(3, -1), Vector2i(5, -1)]
+		var i := 0
+		for m in Db.machines:
+			if m.id in [&"conveyor", &"launch_pad"] or i >= spots.size():
+				continue
+			factory.place(m, spots[i], 2, 0.0)
+			i += 1
 	player.frozen = false
+	if _args.has("quake"):
+		var at := quakes.quake()
+		if _args.has("shot") and at != Vector3.INF:
+			# Stand on the rim, looking down into it.
+			var back := (player.global_position - at)
+			back.y = 0
+			back = back.normalized() * 11.0
+			player.global_position = at + back + Vector3(0, 9, 0)
+			var look := at - player.global_position
+			player.look_at_angles(atan2(-look.x, -look.z), -0.62)
+			player.frozen = true
 	hud.hide_loading()
 	if _save_enabled:
 		save_now(true)
@@ -325,6 +361,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_F9: build_demo()
 			KEY_F10: hazards.advance()
+			KEY_F12: quakes.quake()
 			KEY_F11:
 				for id in [&"ferrite_ore", &"malachite_ore", &"lumenite_ore", &"rock"]:
 					GameState.add_item(id, 50)
@@ -415,6 +452,17 @@ func _autotest() -> void:
 	if drill.mined_total == 0:
 		print("FAIL: drill mined nothing")
 		ok = false
+	# 4. Assembler: hand-load parts and check a core comes out.
+	GameState.tier = 3
+	var asm_def := Db.machine(&"assembler")
+	var asm: Assembler = factory.place(asm_def, Vector2i(4, 7), 1, 0.0)
+	GameState.add_item(&"ferrite_plate", 4); GameState.add_item(&"copper_coil", 4); GameState.add_item(&"lumen_cell", 2)
+	asm.interact()
+	await get_tree().create_timer(16.0).timeout
+	print("assembler: ", asm.describe().replace("\n", " | "))
+	if not asm.outputs.has(&"containment_core") and GameState.stats.get("cores_made", 0) == 0:
+		print("FAIL: assembler made no cores")
+		ok = false
 	print("AUTOTEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)
 
@@ -453,3 +501,23 @@ func _savetest() -> void:
 		print("FAIL: game state not restored"); ok = false
 	print("SAVETEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)
+
+
+func _fps_log(delta: float) -> void:
+	_fps_timer += delta
+	_fps_total += delta
+	# Walk the camera in a slow circle so terrain keeps streaming in.
+	player.rotation.y += delta * 0.4
+	if _fps_timer >= 5.0:
+		_fps_timer = 0.0
+		var fps := Engine.get_frames_per_second()
+		_fps_samples.append(fps)
+		print("fps %d  draw calls %d  prims %dk  vram %d MB" % [fps,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576])
+	if _fps_total >= float(_args.fps):
+		var lo: float = _fps_samples.min() if _fps_samples else 0.0
+		print("FPS min %d avg %d on %s" % [lo, _fps_samples.reduce(func(a, b): return a + b, 0.0) / maxf(1, _fps_samples.size()),
+			RenderingServer.get_video_adapter_name()])
+		get_tree().quit()

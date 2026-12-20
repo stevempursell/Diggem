@@ -248,19 +248,26 @@ func _bar(parent: Node, color: Color) -> ProgressBar:
 
 func _on_message(text: String) -> void:
 	Sfx.play("message", -14.0)
-	var l := _label(_messages, text, 16, Color(1.0, 0.92, 0.75))
+	var row := CenterContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_messages.add_child(row)
+	var pc := PanelContainer.new()
+	var sb := _style(Color(0, 0, 0, 0), Color(0.05, 0.06, 0.07, 0.62))
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pc)
+	var l := _label(pc, text, 16, Color(1.0, 0.92, 0.75))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	l.add_theme_constant_override("shadow_offset_x", 1)
-	l.add_theme_constant_override("shadow_offset_y", 1)
 	while _messages.get_child_count() > 4:
 		var old := _messages.get_child(0)
 		_messages.remove_child(old)
 		old.queue_free()
-	var tw := l.create_tween()
-	tw.tween_interval(5.0)
-	tw.tween_property(l, "modulate:a", 0.0, 1.2)
-	tw.tween_callback(l.queue_free)
+	var tw := row.create_tween()
+	tw.tween_interval(6.0)
+	tw.tween_property(row, "modulate:a", 0.0, 1.2)
+	tw.tween_callback(row.queue_free)
 
 
 func _process(_delta: float) -> void:

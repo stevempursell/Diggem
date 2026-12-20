@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AssemblyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/assembly_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"containment_core"
+inputs = { &"ferrite_plate": 2, &"copper_coil": 2, &"lumen_cell": 1 }
+output_id = &"containment_core"
+output_count = 1
+seconds = 6.0
