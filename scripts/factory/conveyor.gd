@@ -42,6 +42,44 @@ func item_position() -> Vector3:
 	return start.lerp(end, progress)
 
 
+## [E] picks up everything riding this belt line: this belt and the belts
+## joined to it either way. Feeding a belt by hand is the hopper's job.
+func interact() -> String:
+	var line: Array[Conveyor] = []
+	var todo: Array[Conveyor] = [self]
+	while not todo.is_empty() and line.size() < 200:
+		var c: Conveyor = todo.pop_back()
+		if line.has(c):
+			continue
+		line.append(c)
+		var ahead := factory.machine_at(c.front_cell())
+		if ahead is Conveyor and not line.has(ahead):
+			todo.append(ahead)
+		var behind := factory.machine_at(c.back_cell())
+		if behind is Conveyor and behind.front_cell() in c.cells() and not line.has(behind):
+			todo.append(behind)
+	var took := 0
+	var left := 0
+	for c in line:
+		if c.item == &"":
+			continue
+		if GameState.add_item(c.item, 1) == 1:
+			c.item = &""
+			c.progress = 0.0
+			took += 1
+		else:
+			left += 1
+	if took == 0 and left == 0:
+		return "Nothing on this belt. To put goods on a belt, tip them into a hopper"
+	if left > 0:
+		return "Picked up %d from the belt, %d left (pack full)" % [took, left]
+	return "Picked up %d from the belt" % took
+
+
+func describe() -> String:
+	return "Conveyor\n%s\n[E] pick up what's on this belt line" % ("Carrying " + Db.item_name(item) if item != &"" else "Empty")
+
+
 func held_items() -> Dictionary:
 	return {item: 1} if item != &"" else {}
 

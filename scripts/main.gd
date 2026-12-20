@@ -644,6 +644,19 @@ func _autotest() -> void:
 	if not blocked or not unloaded:
 		print("FAIL: dig guard")
 		ok = false
+	# 10a. Picking up from a belt line takes everything riding it.
+	var a_belt: Conveyor = null
+	for m in factory.machines:
+		if m is Conveyor:
+			if a_belt == null:
+				a_belt = m
+			if m.item == &"":
+				m.item = &"ferrite_ore"
+	var space_before := GameState.pack_space()
+	print("belt pickup: ", a_belt.interact())
+	if GameState.pack_space() >= space_before:
+		print("FAIL: picking up from a belt took nothing")
+		ok = false
 	# 10b. A rig keeps digging while the player is far beyond draw distance.
 	var home := player.global_position
 	player.frozen = true
