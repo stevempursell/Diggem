@@ -11,6 +11,8 @@ var index := 0
 var _check_timer := 0.0
 
 var steps: Array[Dictionary] = [
+	{"text": "Press Q to scan. Ore hidden in the rock nearby lights up through the ground.",
+		"done": func(): return GameState.stats.get("scans", 0) >= 1 or GameState.stats.get("ore_dug", 0) >= 6},
 	{"text": "Dig into a coloured band with the hand drill. Yellow is ferrite ore.",
 		"done": func(): return GameState.stats.get("ore_dug", 0) >= 6},
 	{"text": "Build a smelter: press 3, scroll to Smelter, place it on level ground.",
@@ -37,7 +39,7 @@ var steps: Array[Dictionary] = [
 		"done": func(): return _has(Assembler)},
 	{"text": "Make containment cores and deliver them to reach tier 4.",
 		"done": func(): return GameState.tier >= 4},
-	{"text": "Keep the deliveries coming. The black hole never stops growing.",
+	{"text": "Keep launching to hold Strain down. Watch the compass for anything that falls out of the Hollow.",
 		"done": func(): return false},
 ]
 

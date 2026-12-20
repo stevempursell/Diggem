@@ -78,6 +78,7 @@ func ping() -> bool:
 	if cooldown_left > 0.0:
 		return false
 	cooldown_left = COOLDOWN
+	GameState.stat("scans")
 	_range = scan_range()
 	var step := _range / 14.0
 	var origin := player.global_position + Vector3(0, 1.0, 0)

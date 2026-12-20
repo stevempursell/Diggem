@@ -10,13 +10,21 @@ The hand drill carves rock; coloured bands in the rock are ore, and what you car
 
 Machines share one site power grid. The lander gives 6 kW, enough to limp along. Solar arrays add power by day, batteries carry the site through the night, and from tier 2 lumen generators burn lumen cells for steady power. Drill rigs, smelters and assemblers slow down in proportion when the grid is short.
 
-A day lasts 15 minutes. Nights are dark and lit violet by the black hole; your headlamp comes on by itself and F toggles it. Every few minutes an ion storm rolls in and drains suit power in the open; rock overhead or the lander keeps you safe. Every five to eight minutes a tidal quake shakes the ground and splits open a fissure 30 to 60 m away, never on your base, which exposes deep ore without digging down. A dust plume marks it for two minutes.
+A day lasts 15 minutes. Nights are dark and lit violet by the black hole; your headlamp comes on by itself and F toggles it. Lattice Control, the only voice in the game, talks to you over the radio when you land, after each launch and when things get bad.
+
+Hazards arrive one per tier, as the design doc asks. After the first launch, ion storms roll in and drain suit power in the open; rock overhead or the lander keeps you safe. From tier 2, tidal quakes shake the ground and split open a fissure 30 to 60 m away, never on your base, which exposes deep ore without digging down. A dust plume marks it for two minutes.
+
+**Strain** (0 to 100, shown under the delivery) is how hard the Hollow is pulling. It rises a point every three minutes and drops 10 with every launch. It sets the size of the black hole in the sky and how long the calm lasts between storms and quakes. Falling behind never ends the game; it only makes the planet rougher.
+
+**Ejecta.** From the first launch, every 20 to 40 minutes (sooner at high Strain) something falls out of the Hollow. A streak crosses the sky, Lattice Control calls it in, and the compass marks it. It lands 200 to 600 m out, never within 100 m of the base. An ore fall is a boulder with glowing veins to dig out by hand. A supply pod holds a quarter of the current delivery, sometimes extra pack space, and always a log from an earlier Breaker. At most three wait at once.
+
+**Survey scanner.** Q sends a ping that shows the ore hidden in the rock around you as points seen through the ground. It reaches 25 m, 50 m from tier 2 and 100 m from tier 4. It shows where ore is, not how the vein runs.
 
 At tier 3 the assembler unlocks. It combines 2 plate, 2 coil and 1 lumen cell into a containment core, and from tier 4 on deliveries need cores.
 
 The game saves every two minutes, on each launch, on F5, and when you quit.
 
-Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 build (wheel to choose, R rotate, LMB place, RMB take down), E use a machine, G dump rock, F headlamp, F1 help, F5 save, Esc pause. Debug: F9 builds a demo factory, F10 skips to the next storm phase, F11 gives free ore, F12 sets off a tidal quake.
+Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 build (wheel to choose, R rotate, LMB place, RMB take down), E use a machine or open a supply pod, Q scan, G dump rock, F headlamp, F1 help, F5 save, Esc pause. Debug: F8 drops ejecta, F9 builds a demo factory, F10 skips to the next storm phase, F11 gives free ore, F12 sets off a tidal quake.
 
 ## Design calls
 
@@ -31,7 +39,9 @@ Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 
 | What is the survival pressure? | Suit power, used by the jetpack and the drill, recharged at the lander or any launch pad. Ion storms drain it in the open. Empty power means no jetpack and a slow drill, never death. Night is dark but harmless. | Matches "environmental hostility only, no fail state". Storms make digging in the natural shelter, which ties hazard back to mining. |
 | What are tidal quakes? | A shake and a fissure in open ground near the player, never within 9 m of a machine or near the lander. | The pitch's "the black hole pulls on the planet" made concrete. It is a gift more than a threat: a free look at deep ore, which pulls the player away from home. |
 | How do tiers grow? | Four authored tiers (plate; plate and coil; plus lumen cells; plus containment cores), then the last repeats at 1.5x each time. Each tier adds 100 pack space and 20 suit power. | Deliveries always grow because the black hole always grows. Each authored tier asks for one new production step, the way modded Minecraft tech trees do. |
-| How do you see progress? | One containment station per tier joins the ring around the black hole, and the hole shrinks on each launch while slowly regrowing. | The sky is the score, as the pitch asks. |
+| How do you see progress? | One containment station per tier joins the ring around the black hole, and the hole's size follows Strain. | The sky is the score, as the pitch asks. |
+| What happens if you fall behind? | Strain rises, storms and quakes come more often and ejecta land more often. No fail screen. | From the design doc: a rougher planet, never a lost game, and more to recover with. |
+| What comes out of the Hollow? | Ore falls (62%) and supply pods (38%). The doc's third type, the timed Shearite anomaly, waits until Shearite is in the game. Sizes are scaled to the alpha's smaller deliveries. | Steve's idea, worked out in the design doc. A reason to leave the base, never a supply line. |
 | How does a new player learn? | A single "Next" card, twelve steps, each checked against the game state. | Minecraft's advancements, trimmed to one visible line so it guides without nagging. |
 | How is it saved? | Terrain edits go into an SQLite file through Voxel Tools' own stream, so only changed blocks are stored. Everything else is one JSON file. One slot. | The planet regenerates from its seed, so a save stays small however far you roam. |
 | Where does sound come from? | Every sound and the ambient music are synthesised in code at start-up (`scripts/audio/sfx.gd`). | No licensing or sourcing for the alpha. Each sound can be swapped for a recording by name later. |
@@ -42,22 +52,23 @@ Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 
 
 - Terrain: Voxel Tools `VoxelTerrain` with the Transvoxel mesher and a generator graph built in code (`scripts/world/terrain_builder.gd`). Flat landing site, terraced hills and mesas beyond.
 - Look: flat normals from screen derivatives, wrapped lighting, per-facet tint (`shaders/terrain.gdshader`). Teal sky by day, warm dusk, violet night.
-- Props: twelve low-poly models made by a Blender script (`tools/blender/make_props.py`): hand drill, drill rig, conveyor, hopper, smelter, launch pad, rocket, lander, solar array, battery, lumen generator, assembler.
+- Props: sixteen low-poly models made by a Blender script (`tools/blender/make_props.py`): hand drill, drill rig, conveyor, hopper, smelter, launch pad, rocket, lander, solar array, battery, lumen generator, assembler, splitter, sorter, ejecta boulder and supply pod.
 - Data: items, ores, recipes, assembly recipes, machines, tiers and hand-drill upgrades are .tres files in `data/`.
 
 ## Checks
 
-- `-- --autotest` (headless): digging, grading, placing, a launch, the demo factory with power, and the assembler.
-- `-- --savetest=write` then `-- --savetest=check` (headless): a save round trip in its own slot (`user://savetest`), so a real save is never touched.
+- `-- --autotest` (headless): digging, grading, placing, a launch, the demo factory with power, the assembler, the splitter and sorter, and ejecta.
+- `-- --savetest=write` then `-- --savetest=check` (headless): a save round trip in its own slot (`user://savetest`), so a real save is never touched. Covers terrain, machines, inventory, clock, Strain and ejecta.
+- `-- --uitest`: title screen, new game, pause, quit to title and continue.
 - `-- --fps=40 --demo`: logs the frame rate. On the GTX 1060 it holds the 100 Hz refresh, and runs about 250 fps uncapped in a night storm.
-- `-- --title`, `--showcase`, `--quake`, `--time=T`, `--nohud`: options for screenshots. All options are listed at the top of `scripts/main.gd`.
+- `-- --title`, `--showcase`, `--quake`, `--scan`, `--eject=ore|pod`, `--time=T`, `--nohud`: options for screenshots. All options are listed at the top of `scripts/main.gd`.
 
 ## Not in yet
 
-- Conveyor splitters and sorters, ramps drawn as slopes (belts can step up or down one level, but are drawn flat), and machines bigger than one cell besides the launch pad.
+- Ramps drawn as slopes (belts can step up or down one level, but are drawn flat), and machines bigger than one cell besides the launch pad.
 - Power cables and per-machine switches; the grid is site-wide.
-- Any consequence for falling behind the black hole beyond its size.
 - A proper first-person hand animation; the drill only shakes and spins.
 - Recorded sound and composed music.
-- A map or compass; quake fissures are found by the message and the dust plume.
+- A map. The compass marks the lander, pads, the latest fissure and ejecta.
+- The design doc's economy (ingots, a fabricator, rods and wire, field braces, work orders, seven ores, Shearite and anomalies, heat below 60 m). The alpha keeps its own simpler recipe chain until Steve has reviewed the doc, since moving to it rewrites every recipe and tier.
 - Co-op. The simulation is kept in plain classes apart from the visuals so it can be added later.
