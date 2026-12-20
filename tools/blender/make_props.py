@@ -153,6 +153,13 @@ def hand_drill():
     box("CuffR", (0.13, 0.08, 0.12), (0.0, -0.15, -0.25), "orange", 0.02, parent=root)
     box("HandL", (0.12, 0.14, 0.1), (-0.13, 0.12, -0.02), "glove", 0.03, rot=(0, 0.3, 0), parent=root)
     box("CuffL", (0.1, 0.1, 0.12), (-0.2, 0.06, -0.08), "orange", 0.02, rot=(0, 0.3, 0.2), parent=root)
+    # Suit sleeves running back toward the camera, so the tool reads as held,
+    # as in the concept art: grey fabric with an orange band and a dark elbow pad.
+    box("SleeveR", (0.15, 0.42, 0.15), (0.05, -0.38, -0.36), "grey", 0.04, rot=(0.45, 0, -0.12), parent=root)
+    box("BandR", (0.16, 0.05, 0.16), (0.04, -0.22, -0.28), "orange", 0.015, rot=(0.45, 0, -0.12), parent=root)
+    box("PadR", (0.12, 0.12, 0.08), (0.08, -0.52, -0.47), "dark", 0.02, rot=(0.45, 0, -0.12), parent=root)
+    box("SleeveL", (0.14, 0.4, 0.14), (-0.33, -0.12, -0.2), "grey", 0.04, rot=(0.25, 0.2, 0.75), parent=root)
+    box("BandL", (0.15, 0.05, 0.15), (-0.25, -0.0, -0.13), "orange", 0.015, rot=(0.25, 0.2, 0.75), parent=root)
     export("hand_drill")
 
 
