@@ -125,6 +125,7 @@ func _apply_look(delta: float) -> void:
 	sky.sky_mat.sky_top_color = (sky.calm.sky_top as Color).lerp(storm.sky_top, t)
 	sky.sky_mat.sky_horizon_color = (sky.calm.sky_horizon as Color).lerp(storm.sky_horizon, t)
 	sky.sky_mat.ground_horizon_color = (sky.calm.ground_horizon as Color).lerp(storm.ground_horizon, t)
+	sky.sky_mat.set_storm(t)
 	sky.env.fog_light_color = (sky.calm.fog as Color).lerp(storm.fog, t)
 	sky.env.fog_density = lerpf(sky.calm.fog_density, storm.fog_density, t)
 

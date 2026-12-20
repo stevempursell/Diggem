@@ -10,7 +10,7 @@ const HOLE_RADIUS := 52.0
 
 var env: Environment
 var sun: DirectionalLight3D
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: PaintedSky
 var hole_root: Node3D
 var hole_scaled: Node3D
 var stations_root: Node3D
@@ -33,13 +33,11 @@ func _ready() -> void:
 
 
 func _make_environment() -> void:
-	sky_mat = ProceduralSkyMaterial.new()
+	sky_mat = PaintedSky.new()
 	sky_mat.sky_top_color = calm.sky_top
 	sky_mat.sky_horizon_color = calm.sky_horizon
 	sky_mat.ground_bottom_color = Color(0.2, 0.2, 0.22)
 	sky_mat.ground_horizon_color = calm.ground_horizon
-	sky_mat.sky_curve = 0.12
-	sky_mat.sun_angle_max = 8.0
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env = Environment.new()
@@ -270,8 +268,11 @@ func _process(_delta: float) -> void:
 		skyline.global_position = Vector3(cam.global_position.x, 0.0, cam.global_position.z)
 	# Lit like the land, hazed toward the current fog, so it sits behind the terrain at any hour.
 	var light := clampf(sun.light_energy / 1.5, 0.0, 1.0) * 0.7 + 0.3
+	# Thicker fog (night, storms) swallows the far mesas further.
+	var thick := clampf((env.fog_density - 0.0024) / 0.008, 0.0, 1.0)
 	for i in _skyline_mats.size():
-		_skyline_mats[i].albedo_color = (_skyline_rock[i] * light).lerp(env.fog_light_color, _skyline_haze[i])
+		var haze := lerpf(_skyline_haze[i], 0.92, thick)
+		_skyline_mats[i].albedo_color = (_skyline_rock[i] * light).lerp(env.fog_light_color, haze)
 		hole_root.global_position = cam.global_position + HOLE_DIR.normalized() * HOLE_DISTANCE
 	hole_root.look_at(hole_root.global_position + HOLE_DIR, Vector3.UP)
 	hole_scaled.scale = Vector3.ONE * GameState.black_hole_size

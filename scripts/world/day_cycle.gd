@@ -73,6 +73,7 @@ func _process(delta: float) -> void:
 	sky.calm["fog_density"] = lerpf(0.006, 0.0024, day_amt)
 	sky.env.ambient_light_energy = lerpf(0.55, 1.25, day_amt)
 	_hole_light.light_energy = lerpf(0.55, 0.0, day_amt)
+	sky.sky_mat.set_night(1.0 - day_amt)
 	sky.calm["sun_color"] = Color(1.0, 0.94, 0.86).lerp(Color(1.0, 0.6, 0.4), dusk_amt * 0.8)
 
 
