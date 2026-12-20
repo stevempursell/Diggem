@@ -406,7 +406,7 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 		if ej.kind == "ore" and _bite_timer <= 0.0 and camera.global_position.distance_to(hit.position) < t.reach + 1.0:
 			_bite_timer = t.interval
 			# Loose ore cuts at the tool rate, at full yield.
-			var got := ejecta.mine(ej, maxi(1, roundi(t.rate_m3_per_min * Digging.ORE_PER_M3 / 60.0 * t.interval)))
+			var got := ejecta.mine(ej, maxi(1, roundi(t.rate_m3_per_min * Settings.drill_speed() * Digging.ORE_PER_M3 / 60.0 * t.interval)))
 			Sfx.play("bite", -8.0, randf_range(1.1, 1.4))
 			_collect(got)
 			Effects.dig_burst(get_parent(), hit.position, hit.normal, Db.item_color(StringName(ej.item)))
@@ -424,13 +424,13 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	# Carve only while the tool's rate allows it. Each carve is a light pass
 	# that sinks the surface a few centimetres; a faster tool makes deeper
 	# passes, and a slower one skips steps).
-	_dig_budget = minf(_dig_budget + t.rate_m3_per_min / 60.0 * ERODE_STEP / slow, 0.5)
+	_dig_budget = minf(_dig_budget + t.rate_m3_per_min * Settings.drill_speed() / 60.0 * ERODE_STEP / slow, 0.5 * maxf(1.0, Settings.drill_speed()))
 	var got := {}
 	Digging.last_volume = 0.0
 	Digging.last_status = Digging.OK
 	if _dig_budget > 0.0:
-		var strength := clampf(0.12 * maxf(1.0, _dig_budget / 0.05), 0.12, 1.0)
-		got = Digging.erode(vt, center, t.radius + 0.2, strength)
+		var strength := clampf(0.12 * maxf(1.0, _dig_budget / 0.05), 0.12, 2.0)
+		got = Digging.erode(vt, center, (t.radius + 0.2) * pow(maxf(1.0, Settings.drill_speed()), 0.25), strength)
 		_dig_budget -= Digging.last_volume
 	if Digging.last_status == Digging.BLOCKED:
 		_bite_timer = 0.6

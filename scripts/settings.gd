@@ -12,6 +12,15 @@ var music_volume := 0.5
 var view_distance := 160
 var fullscreen := false
 var fov := 78.0
+## Dev: multiplies the hand drill's dig rate. Set it in user://settings.cfg
+## under [dev] drill_speed, or for one run with --drillspeed=N.
+var dev_drill_speed := 1.0
+## Set from --drillspeed=N for one run; never saved.
+var drill_speed_override := 0.0
+
+
+func drill_speed() -> float:
+	return drill_speed_override if drill_speed_override > 0.0 else dev_drill_speed
 
 
 func _enter_tree() -> void:
@@ -33,6 +42,7 @@ func _ready() -> void:
 		view_distance = c.get_value("video", "view_distance", view_distance)
 		fullscreen = c.get_value("video", "fullscreen", fullscreen)
 		fov = c.get_value("video", "fov", fov)
+		dev_drill_speed = c.get_value("dev", "drill_speed", dev_drill_speed)
 	apply()
 
 
@@ -60,4 +70,5 @@ func save() -> void:
 	c.set_value("video", "view_distance", view_distance)
 	c.set_value("video", "fullscreen", fullscreen)
 	c.set_value("video", "fov", fov)
+	c.set_value("dev", "drill_speed", dev_drill_speed)
 	c.save(FILE)

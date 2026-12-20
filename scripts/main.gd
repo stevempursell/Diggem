@@ -18,6 +18,8 @@ extends Node3D
 ##   --nohud            hide the HUD (for title art)
 ##   --title            show the title screen in a screenshot
 ##   --buildfx=SEC      restart every machine's build-in effect, shoot SEC seconds in
+##   --drillspeed=N     multiply the hand drill's dig rate for this run (dev);
+##                      [dev] drill_speed in user://settings.cfg sets it for good
 ##   --clip             play a short scripted drilling and building sequence, then quit
 ##                      (record it with Godot's --write-movie out.avi --fixed-fps 30)
 ##   --scan             send a scanner ping as soon as the world is ready
@@ -66,6 +68,8 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	get_tree().set_auto_accept_quit(false)
+	if _args.has("drillspeed"):
+		Settings.drill_speed_override = float(_args.drillspeed)
 	if _args.has("savetest"):
 		SaveGame.slot = "savetest"
 		_args[_args.savetest] = ""
