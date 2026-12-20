@@ -21,7 +21,7 @@ static func exists() -> bool:
 
 
 static func wipe() -> void:
-	for f in [GAME_FILE, WORLD_FILE]:
+	for f in [GAME_FILE, GAME_FILE + ".bak", WORLD_FILE]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 
@@ -62,16 +62,44 @@ static func write(main: Node) -> VoxelSaveCompletionTracker:
 		"quakes": main.quakes.save_state() if main.quakes else {},
 		"ejecta": main.ejecta.save_state() if main.ejecta else {},
 	}
-	var f := FileAccess.open(GAME_FILE, FileAccess.WRITE)
+	# Write beside the old file, then swap, keeping the last good copy as a
+	# backup, so a crash mid-write never leaves only a broken save.
+	var tmp := GAME_FILE + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	f.store_string(JSON.stringify(d, "\t"))
 	f.close()
+	var abs_game := ProjectSettings.globalize_path(GAME_FILE)
+	if FileAccess.file_exists(GAME_FILE) and _parse(GAME_FILE).has("game"):
+		DirAccess.copy_absolute(abs_game, abs_game + ".bak")
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), abs_game)
 	return main.terrain.save_modified_blocks()
 
 
+## Set when the last read() had to fall back to the backup or found nothing usable.
+static var read_problem := ""
+
+
 static func read() -> Dictionary:
+	read_problem = ""
 	if not exists():
 		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(GAME_FILE))
+	var d := _parse(GAME_FILE)
+	if d.has("game"):
+		return d
+	var bak := _parse(GAME_FILE + ".bak")
+	if bak.has("game"):
+		read_problem = "The save was damaged. Loaded the copy from the save before it."
+		return bak
+	read_problem = "The save is damaged and could not be loaded. It was kept as game.json.broken."
+	var abs_game := ProjectSettings.globalize_path(GAME_FILE)
+	DirAccess.rename_absolute(abs_game, abs_game + ".broken")
+	return {}
+
+
+static func _parse(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return parsed if parsed is Dictionary else {}
 
 

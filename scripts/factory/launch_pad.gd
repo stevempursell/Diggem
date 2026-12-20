@@ -10,18 +10,33 @@ const RETURN_SECONDS := 4.0
 
 var state := State.LOADING
 var timer := 0.0
+## Goods the delivery didn't need, kept so a belt into the pad never jams.
+## The player takes them back with [E].
+var returns: Array[StringName] = []
+const RETURNS_CAP := 60
 
 
 func accept(it: StringName, _from: Vector2i) -> bool:
-	if state != State.LOADING:
-		return false
-	return GameState.load_delivery(it, 1) == 1
+	if state == State.LOADING and GameState.load_delivery(it, 1) == 1:
+		return true
+	if returns.size() < RETURNS_CAP:
+		returns.append(it)
+		return true
+	return false
+
+
+## Only one pad flies a delivery: the others wait while one is in the air.
+func _other_pad_flying() -> bool:
+	for m in factory.machines:
+		if m != self and m is LaunchPad and m.state != State.LOADING:
+			return true
+	return false
 
 
 func tick(dt: float) -> void:
 	match state:
 		State.LOADING:
-			if GameState.delivery_complete():
+			if GameState.delivery_complete() and not _other_pad_flying():
 				state = State.LAUNCHING
 				timer = 0.0
 				GameState.message.emit("Delivery complete. Launching.")
@@ -42,6 +57,12 @@ func tick(dt: float) -> void:
 
 
 func interact() -> String:
+	var took := 0
+	while not returns.is_empty() and GameState.pack_space() > 0:
+		GameState.add_item(returns.pop_front(), 1)
+		took += 1
+	if took > 0:
+		return "Took back %d goods the delivery didn't need" % took
 	if state != State.LOADING:
 		return "The pad is busy"
 	var loaded := 0
@@ -58,7 +79,15 @@ func describe() -> String:
 	var req := GameState.current_requirements()
 	for id in req:
 		need.append("%s %d/%d" % [Db.item_name(id), GameState.delivered.get(id, 0), req[id]])
-	return "Launch pad  %s\n%s\n[E] load goods" % [status, ", ".join(need)]
+	var extra := "\n%d unneeded goods waiting. [E] to take them" % returns.size() if not returns.is_empty() else ""
+	return "Launch pad  %s\n%s\n[E] load goods%s" % [status, ", ".join(need), extra]
+
+
+func held_items() -> Dictionary:
+	var d := {}
+	for id in returns:
+		_add(d, id, 1)
+	return d
 
 
 ## For the view: 0 on the pad, 1 gone.
@@ -73,9 +102,10 @@ func rocket_height() -> float:
 
 
 func save_state() -> Dictionary:
-	return {"state": state, "timer": timer}
+	return {"state": state, "timer": timer, "returns": Array(returns).map(func(s): return String(s))}
 
 
 func load_state(d: Dictionary) -> void:
 	state = int(d.get("state", State.LOADING)) as State
 	timer = d.get("timer", 0.0)
+	returns = id_list_from_json(d.get("returns", []))

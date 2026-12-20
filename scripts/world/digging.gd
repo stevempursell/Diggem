@@ -5,14 +5,31 @@ extends RefCounted
 ## what you get matches what you removed, voxel by voxel (1 voxel = 1 m3).
 
 
+enum { OK, UNLOADED, BLOCKED }
+
+## Why the last bite did or didn't happen: OK, UNLOADED (terrain there isn't
+## loaded, so nothing is known about it) or BLOCKED (it would undermine
+## something built).
+static var last_status := OK
+## Set by the factory: guard.call(center, radius, ignore) is true when a sphere
+## would cut into the ground holding up a machine or the lander.
+static var guard: Callable
+
+
 ## Removes a sphere of terrain and returns item id -> count of what was in it.
-static func bite(vt: VoxelTool, center: Vector3, radius: float) -> Dictionary:
+## `ignore` is a machine whose own footing may be cut (a drill rig's face).
+static func bite(vt: VoxelTool, center: Vector3, radius: float, ignore: Object = null) -> Dictionary:
 	var got := {}
 	var r2 := radius * radius
 	var lo := Vector3i((center - Vector3.ONE * radius).floor())
 	var hi := Vector3i((center + Vector3.ONE * radius).ceil())
 	if not vt.is_area_editable(AABB(Vector3(lo), Vector3(hi - lo))):
+		last_status = UNLOADED
 		return got
+	if guard.is_valid() and guard.call(center, radius, ignore):
+		last_status = BLOCKED
+		return got
+	last_status = OK
 	var total := 0
 	for x in range(lo.x, hi.x + 1):
 		for y in range(lo.y, hi.y + 1):

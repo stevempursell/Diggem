@@ -106,6 +106,9 @@ func _ready() -> void:
 
 
 ## mode: "new" (fresh saved game), "continue" (load the save) or "memory" (test world, never saved).
+var _load_warning := ""
+
+
 func _start(mode: String) -> void:
 	GameState.reset()
 	var stream: VoxelStream = null
@@ -113,6 +116,9 @@ func _start(mode: String) -> void:
 		SaveGame.wipe()
 	if mode == "continue":
 		_pending_load = SaveGame.read()
+		if SaveGame.read_problem != "":
+			push_warning(SaveGame.read_problem)
+			_load_warning = SaveGame.read_problem
 	if mode != "memory":
 		stream = SaveGame.make_stream()
 		_save_enabled = true
@@ -141,6 +147,7 @@ func _start(mode: String) -> void:
 	factory.clock = clock
 	add_child(factory)
 	factory.setup(terrain)
+	factory.lander_pos = LANDER_POS
 
 	_make_lander()
 
@@ -305,6 +312,9 @@ func _on_world_ready() -> void:
 			player.look_at_angles(atan2(-look.x, -look.z), -0.62)
 			player.frozen = true
 	hud.hide_loading()
+	if _load_warning != "":
+		GameState.message.emit(_load_warning)
+		_load_warning = ""
 	if _save_enabled:
 		save_now(true)
 	if _args.has("uitest"):
@@ -448,6 +458,16 @@ func _screenshot() -> void:
 	if _args.has("run"):
 		await get_tree().create_timer(float(_args.run)).timeout
 	await get_tree().create_timer(float(_args.get("wait", "4"))).timeout
+	if _args.has("burst"):
+		# Fire dig bursts where the camera looks, to check the effect in a shot.
+		var cam := player.camera
+		var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position - cam.global_basis.z * 20.0, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if hit:
+			for i in 3:
+				Effects.dig_burst(self, hit.position, hit.normal, Db.item_color(&"rock"))
+				await get_tree().create_timer(0.12).timeout
+			await get_tree().create_timer(0.2).timeout
 	var path: String = _args.shot
 	get_viewport().get_texture().get_image().save_png(path)
 	print("saved ", path)
@@ -606,6 +626,32 @@ func _autotest() -> void:
 	print("ejecta: ore fall gave %d of %d, pod: %s" % [dug_ej, ore.total, opened])
 	if dug_ej != ore.total or ejecta.drops.has(ore) or ejecta.drops.has(pod) or not ore.has("node"):
 		print("FAIL: ejecta")
+		ok = false
+	# 10. Digging may not undermine a machine or the lander; far terrain is not bored blind.
+	var pad_m := factory.machine_at(PAD_ORIGIN)
+	var under_pad := Digging.bite(factory.voxel_tool, pad_m.center() + Vector3(0, -1.5, 0), 1.6)
+	var under_lander := Digging.bite(factory.voxel_tool, LANDER_POS + Vector3(0, -1.0, 0), 1.6)
+	var blocked := Digging.last_status == Digging.BLOCKED and under_pad.is_empty() and under_lander.is_empty()
+	Digging.bite(factory.voxel_tool, Vector3(5000, 0, 5000), 1.6)
+	var unloaded := Digging.last_status == Digging.UNLOADED
+	print("guard: blocked under pad and lander %s, far terrain unloaded %s" % [blocked, unloaded])
+	if not blocked or not unloaded:
+		print("FAIL: dig guard")
+		ok = false
+	# 11. Two pads, one delivery: only one tier goes up.
+	var pad2 := factory.place(Db.machine(&"launch_pad"), PAD_ORIGIN + Vector2i(4, 0), 0, 0.0)
+	var tier_before := GameState.tier
+	var req := GameState.current_requirements()
+	for id in req:
+		GameState.load_delivery(id, req[id])
+	await get_tree().create_timer(LaunchPad.LAUNCH_SECONDS + 1.0).timeout
+	print("two pads: tier %d -> %d" % [tier_before, GameState.tier])
+	if GameState.tier != tier_before + 1:
+		print("FAIL: two pads launched one delivery twice")
+		ok = false
+	var junk := pad2.accept(&"rock", Vector2i.ZERO)
+	if not junk or pad2.held_items().get(&"rock", 0) != 1:
+		print("FAIL: pad jams on unneeded goods")
 		ok = false
 	print("AUTOTEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)

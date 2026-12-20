@@ -27,6 +27,8 @@ var _range := 25.0
 
 func _ready() -> void:
 	top_level = true
+	# Build this tier's sample pattern during loading rather than on the first ping.
+	_offsets.call_deferred(scan_range())
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3.ONE * 0.38
 	_mat = StandardMaterial3D.new()
@@ -80,21 +82,13 @@ func ping() -> bool:
 	cooldown_left = COOLDOWN
 	GameState.stat("scans")
 	_range = scan_range()
-	var step := _range / 14.0
 	var origin := player.global_position + Vector3(0, 1.0, 0)
 	global_position = Vector3.ZERO
 	_wave.global_position = origin
-	# Sample a grid inside the sphere, nearest first, so the reveal spreads outward.
-	var pts: Array[Vector3] = []
-	var n := int(_range / step)
-	for x in range(-n, n + 1):
-		for y in range(-n, n + 1):
-			for z in range(-n, n + 1):
-				var o := Vector3(x, y, z) * step
-				if o.length() <= _range:
-					pts.append(origin + o + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * step * 0.6)
-	pts.sort_custom(func(a, b): return a.distance_squared_to(origin) < b.distance_squared_to(origin))
-	_samples = PackedVector3Array(pts)
+	# Offsets inside the sphere, nearest first, so the reveal spreads outward.
+	# Built once per range and reused, so a ping costs nothing up front.
+	_samples = _offsets(_range)
+	_origin = origin
 	_next = 0
 	_count = 0
 	_age = 0.0
@@ -102,6 +96,36 @@ func ping() -> bool:
 	_wave.visible = true
 	Sfx.play("scan", -6.0)
 	return true
+
+
+static var _offset_cache := {}
+var _origin := Vector3.ZERO
+
+
+static func _offsets(r: float) -> PackedVector3Array:
+	if _offset_cache.has(r):
+		return _offset_cache[r]
+	var step := r / 14.0
+	var n := 14
+	var shells: Array = []
+	shells.resize(n + 1)
+	for i in shells.size():
+		shells[i] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for x in range(-n, n + 1):
+		for y in range(-n, n + 1):
+			for z in range(-n, n + 1):
+				var o := Vector3(x, y, z) * step
+				var l := o.length()
+				if l <= r:
+					o += Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * step * 0.6
+					shells[mini(int(l / step), n)].append(o)
+	var out := PackedVector3Array()
+	for sh in shells:
+		out.append_array(PackedVector3Array(sh))
+	_offset_cache[r] = out
+	return out
 
 
 func _process(delta: float) -> void:
@@ -117,7 +141,7 @@ func _process(delta: float) -> void:
 	var mm := _mm.multimesh
 	var budget := SAMPLES_PER_FRAME
 	while _next < _samples.size() and budget > 0 and _count < MAX_POINTS:
-		var p := _samples[_next]
+		var p := _origin + _samples[_next]
 		_next += 1
 		budget -= 1
 		var id := Geology.material_at(p)

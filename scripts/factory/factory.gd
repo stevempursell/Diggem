@@ -48,10 +48,45 @@ var generator_load := 0.0
 var battery_flow := 0.0
 
 
+## Where the lander stands; its footing is protected like a machine's.
+var lander_pos := Vector3.INF
+const LANDER_HALF := 2.6
+## Depth of ground under a machine that digging may not touch.
+const FOOTING_DEPTH := 3.0
+
+
 func setup(t: VoxelTerrain) -> void:
 	terrain = t
 	voxel_tool = t.get_voxel_tool()
 	voxel_tool.channel = VoxelBuffer.CHANNEL_SDF
+	Digging.guard = undermines
+
+
+## True when a sphere would cut into the footing of a machine (other than
+## `ignore`) or of the lander, which would leave it hanging in the air.
+func undermines(center: Vector3, radius: float, ignore: Object = null) -> bool:
+	var c_lo := cell_of(center - Vector3(radius, 0, radius))
+	var c_hi := cell_of(center + Vector3(radius, 0, radius))
+	for x in range(c_lo.x, c_hi.x + 1):
+		for z in range(c_lo.y, c_hi.y + 1):
+			var m: Machine = map.get(Vector2i(x, z))
+			if m == null or m == ignore:
+				continue
+			var box_lo := Vector3(m.cell.x * CELL, m.base_y - FOOTING_DEPTH, m.cell.y * CELL)
+			var box_hi := Vector3((m.cell.x + m.def.footprint.x) * CELL, m.base_y + 0.5, (m.cell.y + m.def.footprint.y) * CELL)
+			if _sphere_hits_box(center, radius, box_lo, box_hi):
+				return true
+	if lander_pos != Vector3.INF:
+		var lo := lander_pos + Vector3(-LANDER_HALF, -FOOTING_DEPTH, -LANDER_HALF)
+		var hi := lander_pos + Vector3(LANDER_HALF, 0.5, LANDER_HALF)
+		if _sphere_hits_box(center, radius, lo, hi):
+			return true
+	return false
+
+
+static func _sphere_hits_box(c: Vector3, r: float, lo: Vector3, hi: Vector3) -> bool:
+	var nearest := c.clamp(lo, hi)
+	return nearest.distance_squared_to(c) < r * r
 
 
 func machine_at(c: Vector2i) -> Machine:
@@ -116,7 +151,19 @@ func place(def: MachineDef, origin: Vector2i, dir: int, y: float) -> Machine:
 	return m
 
 
+## How many items taking `m` down would put in the pack.
+func refund_count(m: Machine) -> int:
+	var n := 0
+	for id in m.def.cost:
+		n += m.def.cost[id]
+	var held := m.held_items()
+	for id in held:
+		n += held[id]
+	return n
+
+
 ## Takes a machine down and gives back its cost and anything inside it.
+## The caller checks first that it all fits (refund_count vs pack space).
 func remove(m: Machine) -> void:
 	for c in m.cells():
 		map.erase(c)
@@ -132,10 +179,25 @@ func remove(m: Machine) -> void:
 
 
 ## Drops a lump of waste rock on top of the spoil heap at `p`.
+## The heap grows upward until it is a few metres tall, then spreads.
+const SPOIL_MAX_HEIGHT := 6.0
+
+
 func add_spoil(p: Vector3) -> void:
-	var h = ground_height(p.x, p.z, p.y + 10.0)
-	var top: float = h if h != null else p.y
-	Digging.add_lump(voxel_tool, Vector3(p.x + randf_range(-0.6, 0.6), top + 0.2, p.z + randf_range(-0.6, 0.6)), 1.25)
+	var spread := 0.6
+	for attempt in 4:
+		var at := Vector3(p.x + randf_range(-spread, spread), p.y, p.z + randf_range(-spread, spread))
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 30, 0), at + Vector3(0, -8, 0), TERRAIN_MASK)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		var top: float = hit.position.y if hit else p.y
+		if top - p.y < SPOIL_MAX_HEIGHT or attempt == 3:
+			at.y = top + 0.2
+			# Never pile onto a machine's cell.
+			if map.has(cell_of(at)):
+				return
+			Digging.add_lump(voxel_tool, at, 1.25)
+			return
+		spread += 1.2
 
 
 func _physics_process(delta: float) -> void:

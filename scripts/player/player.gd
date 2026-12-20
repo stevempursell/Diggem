@@ -18,6 +18,8 @@ const JET_MAX_UP := 7.0
 const JET_DRAIN := 9.0
 const STORM_DRAIN := 2.6
 const CHARGE_RATE := 30.0
+## Battery energy used per point of suit power.
+const SUIT_KJ_PER_POINT := 2.0
 const CHARGE_RANGE := 9.0
 const INTERACT_RANGE := 5.0
 const GRADE_INTERVAL := 0.22
@@ -320,13 +322,20 @@ func _suit(delta: float) -> void:
 		var q := PhysicsRayQueryParameters3D.create(head, head + Vector3(0, 40, 0), 1)
 		exposed = space.intersect_ray(q).is_empty()
 	charging = global_position.distance_to(lander_pos) < CHARGE_RANGE
+	# Away from the lander, a charged battery tops the suit up from its own store,
+	# so a forward charging point costs a battery and the power to fill it.
+	var from_battery: Battery = null
 	if not charging:
 		for m in factory.machines:
-			if m is LaunchPad and global_position.distance_to(m.center()) < CHARGE_RANGE:
+			if m is Battery and m.charge > 1.0 and global_position.distance_to(m.center()) < CHARGE_RANGE:
+				from_battery = m
 				charging = true
 				break
 	if charging:
+		var before := GameState.suit_power
 		GameState.suit_power = minf(GameState.max_suit_power, GameState.suit_power + CHARGE_RATE * delta)
+		if from_battery:
+			from_battery.charge = maxf(0.0, from_battery.charge - (GameState.suit_power - before) * SUIT_KJ_PER_POINT)
 	elif exposed and hazards:
 		GameState.suit_power = maxf(0.0, GameState.suit_power - STORM_DRAIN * hazards.intensity * delta)
 	if GameState.suit_power <= 0.0 and not _empty_warned:
@@ -402,6 +411,10 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	_bite_timer = t.interval * slow
 	var center: Vector3 = hit.position - hit.normal * t.radius * 0.35
 	var got := Digging.bite(vt, center, t.radius)
+	if Digging.last_status == Digging.BLOCKED:
+		_bite_timer = 0.6
+		GameState.message.emit("That ground is holding something up. Dig further away.")
+		return
 	if not got.is_empty():
 		Sfx.play("bite", -8.0, randf_range(0.85, 1.2))
 	GameState.suit_power = maxf(0.0, GameState.suit_power - t.power_per_bite)
@@ -450,7 +463,18 @@ func _use_grader(delta: float, hit: Dictionary) -> void:
 		return
 	_grade_timer = GRADE_INTERVAL
 	var lo := Vector2i(cell.x * 2, cell.y * 2)
-	var r := Digging.grade(vt, lo, lo + Vector2i(2, 2), _grade_level, GameState.count(&"rock"))
+	var f := factory
+	if f.machine_at(cell) != null or f.undermines(Vector3(lo.x + 1, _grade_level, lo.y + 1), 0.5):
+		GameState.message.emit("Can't grade under something that's built.")
+		_grade_timer = 0.8
+		return
+	# The far edge voxels belong to the next cell: leave them if a machine stands there.
+	var hi := lo + Vector2i(2, 2)
+	if f.machine_at(cell + Vector2i(1, 0)) or f.machine_at(cell + Vector2i(1, 1)):
+		hi.x -= 1
+	if f.machine_at(cell + Vector2i(0, 1)):
+		hi.y -= 1
+	var r := Digging.grade(vt, lo, hi, _grade_level, GameState.count(&"rock"))
 	_collect(r.got)
 	if r.filled > 0:
 		GameState.remove_item(&"rock", r.filled)
@@ -513,6 +537,11 @@ func _try_place() -> void:
 func _try_remove() -> void:
 	var m := _machine_from(_aim())
 	if m:
+		var need := factory.refund_count(m)
+		if need > GameState.pack_space():
+			Sfx.play("deny", -8.0)
+			GameState.message.emit("Need %d free pack space to take that down (have %d)" % [need, GameState.pack_space()])
+			return
 		Sfx.play_at("remove", m.center(), get_parent())
 		factory.remove(m)
 		GameState.message.emit("Took down the %s" % m.def.display_name.to_lower())

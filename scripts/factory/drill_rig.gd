@@ -57,7 +57,17 @@ func tick(dt: float) -> void:
 	if _timer > 0.0:
 		return
 	_timer = BITE_INTERVAL
-	var got := Digging.bite(factory.voxel_tool, head, BITE_RADIUS)
+	var got := Digging.bite(factory.voxel_tool, head, BITE_RADIUS, self)
+	if Digging.last_status == Digging.UNLOADED:
+		# Far from the player the rock isn't loaded. Wait rather than bore
+		# through what would read as open air.
+		spinning = false
+		status = "Idle: too far from you to work"
+		return
+	if Digging.last_status == Digging.BLOCKED:
+		spinning = false
+		status = "Blocked: something is built in its path"
+		return
 	var n := 0
 	var best: StringName = &"rock"
 	var best_n := 0

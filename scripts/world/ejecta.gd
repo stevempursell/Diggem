@@ -211,8 +211,10 @@ func _build(d: Dictionary) -> void:
 	if not d.cratered:
 		d.cratered = true
 		var vt := factory.voxel_tool
-		vt.mode = VoxelTool.MODE_REMOVE
-		vt.do_sphere(d.pos + Vector3(0, 1.0, 0), 5.0)
+		# No crater if it would undermine something the player built nearby.
+		if not factory.undermines(d.pos + Vector3(0, 1.0, 0), 5.0):
+			vt.mode = VoxelTool.MODE_REMOVE
+			vt.do_sphere(d.pos + Vector3(0, 1.0, 0), 5.0)
 		Effects.dig_burst(get_parent(), d.pos, Vector3.UP, Color(0.5, 0.45, 0.42), false)
 		g = _ground(d.pos)
 		if g != null:
