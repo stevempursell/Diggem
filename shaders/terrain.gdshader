@@ -123,11 +123,16 @@ void fragment() {
 				glow = ore_color[(i + 2) % ore_count].a;
 			}
 			// Light and dark flecks so it glints like crystal, not one sheen.
-			float fleck = hash(p * 3.7);
-			oc *= 0.82 + 0.3 * fleck;
+			float fleck = vnoise(vec2(p.x + p.y * 0.7, p.z - p.y * 0.6) * 5.0) * 0.6 + vnoise(vec2(p.x - p.z, p.y) * 13.0) * 0.4;
+			// Ore sits in the rock as broken lenses, with rock showing between,
+			// and bright crystal glints, rather than as a flat painted stripe.
+			float lens = vnoise(vec2(p.x * 0.8 + p.y * 0.5, p.z * 0.8 - p.y * 0.45)) * 0.7 + fleck * 0.3;
+			oc = mix(col * 0.62, oc * 0.85, smoothstep(0.4, 0.52, lens));
+			oc *= 0.7 + 0.35 * fleck;
+			oc += oc * 1.3 * smoothstep(0.8, 0.95, fleck);
 			oc *= 0.92 + 0.12 * facet;
 			// Weathered where it lies open to the sky, vivid in walls and fresh cuts.
-			float weather = up * (1.0 - depth) * 0.45;
+			float weather = up * (1.0 - depth) * 0.3;
 			col = mix(oc, col * mix(vec3(1.0), oc * 1.6, 0.35), weather);
 			EMISSION = oc * glow * (1.0 - weather) * 0.6;
 			break;

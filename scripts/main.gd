@@ -20,6 +20,8 @@ extends Node3D
 ##   --buildfx=SEC      restart every machine's build-in effect, shoot SEC seconds in
 ##   --drillspeed=N     multiply the hand drill's dig rate for this run (dev);
 ##                      [dev] drill_speed in user://settings.cfg sets it for good
+##   --clipat=x,y,z,yaw,pitch  where the --clip drilling happens
+##   --clipaim=x,y,z    with --clipat, aim the drill at this point
 ##   --clip             play a short scripted drilling and building sequence, then quit
 ##                      (record it with Godot's --write-movie out.avi --fixed-fps 30)
 ##   --scan             send a scanner ping as soon as the world is ready
@@ -489,10 +491,31 @@ func _digbench() -> void:
 func _clip() -> void:
 	player.frozen = false
 	player.set_viewmodel_visible(true)
-	player.global_position = Vector3(2, 0.3, 4)
-	player.look_at_angles(deg_to_rad(200.0), deg_to_rad(-38.0))
+	# --clipat=x,y,z,yaw,pitch moves the drilling part somewhere else.
+	var at := [2.0, 0.3, 4.0, 200.0, -48.0]
+	if _args.has("clipat"):
+		var v: PackedStringArray = _args.clipat.split(",")
+		for k in mini(v.size(), 5):
+			at[k] = float(v[k])
 	GameState.add_item(&"ferrite_ore", 200); GameState.add_item(&"malachite_ore", 100)
 	GameState.add_item(&"rock", 60)
+	if _args.has("clipat"):
+		# Let the ground there load before standing on it.
+		player.frozen = true
+		player.global_position = Vector3(at[0], at[1] + 3.0, at[2])
+		await get_tree().create_timer(2.5).timeout
+		player.frozen = false
+	player.global_position = Vector3(at[0], at[1], at[2])
+	var yaw0: float = at[3]
+	var pitch0: float = at[4]
+	# --clipaim=x,y,z points the drill at a spot instead of yaw and pitch.
+	if _args.has("clipaim"):
+		await get_tree().create_timer(0.3).timeout
+		var v: PackedStringArray = _args.clipaim.split(",")
+		var d := Vector3(float(v[0]), float(v[1]), float(v[2])) - player.camera.global_position
+		yaw0 = rad_to_deg(atan2(-d.x, -d.z))
+		pitch0 = rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length())) + 3.0
+	player.look_at_angles(deg_to_rad(yaw0), deg_to_rad(pitch0))
 	await get_tree().create_timer(1.5).timeout
 	# Drill a short trench, sweeping slowly across.
 	player.tool = Player.Tool.DRILL
@@ -503,7 +526,7 @@ func _clip() -> void:
 		var dt := get_process_delta_time()
 		t += dt
 		# Hold on one spot and drift slowly, like a player boring in.
-		player.look_at_angles(deg_to_rad(200.0 + 4.0 * sin(t * 0.5)), deg_to_rad(-48.0 - t * 0.6))
+		player.look_at_angles(deg_to_rad(yaw0 + 4.0 * sin(t * 0.5)), deg_to_rad(pitch0 - t * 0.6))
 	player.auto_fire = false
 	await get_tree().create_timer(0.5).timeout
 	# Build a little line on the flat ground: smelter, then belts toward it.
@@ -514,7 +537,7 @@ func _clip() -> void:
 		[&"conveyor", 128.0, -33.0],
 		[&"hopper", 115.0, -34.0],
 	]
-	var yaw0 := 200.0
+	yaw0 = 200.0
 	for step in plan:
 		player.build_index = Db.machines.find(Db.machine(step[0]))
 		var from_yaw := yaw0
