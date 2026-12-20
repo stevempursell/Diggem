@@ -198,6 +198,10 @@ func _start(mode: String) -> void:
 	scanner.vt = factory.voxel_tool
 	add_child(scanner)
 	player.scanner = scanner
+	var crystals := OreCrystals.new()
+	crystals.vt = factory.voxel_tool
+	crystals.target = player
+	add_child(crystals)
 
 	quakes = Quakes.new()
 	quakes.player = player

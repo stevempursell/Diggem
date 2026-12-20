@@ -55,6 +55,7 @@ static func bite(vt: VoxelTool, center: Vector3, radius: float, ignore: Object =
 	vt.do_sphere(center, radius)
 	last_volume = total
 	GameState.terrain_consumed += total
+	OreCrystals.ground_changed(center, radius)
 	return got
 
 
@@ -106,6 +107,7 @@ static func erode(vt: VoxelTool, center: Vector3, radius: float, strength: float
 				if n > 0:
 					got[id] = got.get(id, 0) + n
 	GameState.terrain_consumed += last_volume
+	OreCrystals.ground_changed(center, radius)
 	return got
 
 
@@ -146,6 +148,8 @@ static func grade(vt: VoxelTool, rect_min: Vector2i, rect_max: Vector2i, level: 
 		vt.do_box(fill_lo, fill_hi)
 		filled = holes
 	GameState.terrain_consumed += cut
+	var mid := (Vector3(cut_lo) + Vector3(cut_hi)) * 0.5
+	OreCrystals.ground_changed(mid, (Vector3(cut_hi) - Vector3(cut_lo)).length() * 0.5 + 1.0)
 	return {"got": got, "filled": filled, "holes": holes}
 
 
