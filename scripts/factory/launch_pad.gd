@@ -1,15 +1,20 @@
 class_name LaunchPad
 extends Machine
-## Takes deliverable goods toward the current containment tier. When the quota
-## is met, the rocket launches, the tier goes up and the black hole shrinks.
+## Loads goods for the current contract onto its rocket. A rocket flies when it
+## holds CARGO_CAP items, or when its load finishes the contract. Every launch
+## eases Strain; the launch that completes the contract raises the tier.
 
 enum State { LOADING, LAUNCHING, RETURNING }
 
 const LAUNCH_SECONDS := 7.0
 const RETURN_SECONDS := 4.0
 
+const CARGO_CAP := 250
+
 var state := State.LOADING
 var timer := 0.0
+## Items on the rocket now, already counted toward the contract.
+var cargo := 0
 ## Goods the delivery didn't need, kept so a belt into the pad never jams.
 ## The player takes them back with [E].
 var returns: Array[StringName] = []
@@ -17,35 +22,40 @@ const RETURNS_CAP := 60
 
 
 func accept(it: StringName, _from: Vector2i) -> bool:
-	if state == State.LOADING and GameState.load_delivery(it, 1) == 1:
-		return true
+	if GameState.delivery_need(it) > 0:
+		# Wanted, but the rocket is away or full: hold the belt until it's back.
+		if state != State.LOADING or cargo >= CARGO_CAP:
+			return false
+		if GameState.load_delivery(it, 1) == 1:
+			cargo += 1
+			return true
+		return false
 	if returns.size() < RETURNS_CAP:
 		returns.append(it)
 		return true
 	return false
 
 
-## Only one pad flies a delivery: the others wait while one is in the air.
-func _other_pad_flying() -> bool:
-	for m in factory.machines:
-		if m != self and m is LaunchPad and m.state != State.LOADING:
-			return true
-	return false
 
 
 func tick(dt: float) -> void:
 	match state:
 		State.LOADING:
-			if GameState.delivery_complete() and not _other_pad_flying():
+			if cargo > 0 and (cargo >= CARGO_CAP or GameState.delivery_complete()):
 				state = State.LAUNCHING
 				timer = 0.0
-				GameState.message.emit("Delivery complete. Launching.")
-			status = "Loading delivery %d%%" % int(GameState.delivery_progress() * 100)
+				GameState.message.emit("Launching %d items to the Lattice." % cargo)
+			status = "Rocket %d/%d   contract %d%%" % [cargo, CARGO_CAP, int(GameState.delivery_progress() * 100)]
 		State.LAUNCHING:
 			timer += dt
 			status = "Launching"
 			if timer >= LAUNCH_SECONDS:
-				GameState.complete_tier()
+				cargo = 0
+				GameState.rocket_launched()
+				# Only the launch that finds the contract complete raises the
+				# tier; after it the contract resets, so a second pad can't.
+				if GameState.delivery_complete():
+					GameState.complete_tier()
 				state = State.RETURNING
 				timer = 0.0
 		State.RETURNING:
@@ -67,9 +77,10 @@ func interact() -> String:
 		return "The pad is busy"
 	var loaded := 0
 	for id in GameState.inventory.keys():
-		var n := GameState.load_delivery(id, GameState.count(id))
+		var n := GameState.load_delivery(id, mini(GameState.count(id), CARGO_CAP - cargo))
 		if n > 0:
 			GameState.remove_item(id, n)
+			cargo += n
 			loaded += n
 	return "Loaded %d goods for the delivery" % loaded if loaded else "Nothing in your pack this delivery needs"
 
@@ -102,10 +113,11 @@ func rocket_height() -> float:
 
 
 func save_state() -> Dictionary:
-	return {"state": state, "timer": timer, "returns": Array(returns).map(func(s): return String(s))}
+	return {"state": state, "timer": timer, "cargo": cargo, "returns": Array(returns).map(func(s): return String(s))}
 
 
 func load_state(d: Dictionary) -> void:
 	state = int(d.get("state", State.LOADING)) as State
 	timer = d.get("timer", 0.0)
+	cargo = int(d.get("cargo", 0))
 	returns = id_list_from_json(d.get("returns", []))

@@ -175,15 +175,15 @@ func _ready() -> void:
 const HELP_TEXT := """DIGGEM  prototype controls
 
 WASD move   Shift sprint   Space jump, hold in the air to jetpack
-1 Hand drill: hold LMB to carve rock. Coloured bands are ore.
+1 Hand drill: hold LMB to grind into rock. Coloured bands are ore.
 2 Grader: hold LMB to level a build cell at that height,
-   RMB to cut it one step lower. Fills holes with rock from your pack.
+   RMB to cut it one step lower. Fills holes with rubble from your canister.
 3 Build: wheel to choose, R to rotate, LMB to place, RMB to take down.
 E use a machine (tip ore in, take goods out, load the launch pad)
 R on a fabricator switches iron between plate and rod
 U in build mode, at the lander: pay the work order for the picked machine
 Q survey scanner: shows ore hidden in the rock around you
-G dump the rock in your pack     F headlamp     F1 this help
+G empty the rubble canister     F headlamp     F1 this help
 Esc pause and settings     F5 save (it also saves every 2 minutes)
 
 Smelt ore into plate, coil and cells, and launch them from the pad.
@@ -442,7 +442,8 @@ func _process(_delta: float) -> void:
 		_goal.text = objectives.current()
 	_compass.queue_redraw()
 
-	var lines: Array[String] = ["PACK  %d / %d" % [GameState.pack_total(), GameState.pack_capacity()]]
+	var lines: Array[String] = ["PACK  %d / %d" % [GameState.pack_total(), GameState.pack_capacity()],
+		"Rubble canister  %d / %d" % [GameState.rubble, GameState.rubble_capacity()]]
 	var ids := GameState.inventory.keys()
 	ids.sort()
 	for id in ids:

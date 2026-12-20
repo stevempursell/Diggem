@@ -50,6 +50,9 @@ var _vm_spinners: Array[Node3D] = []
 var _vm_base := Vector3(0.24, -0.25, -0.5)
 var _vm_kick := 0.0
 var _bob := 0.0
+## Cubic metres the drill still has to grind before its next bite (negative = owed).
+var _grind := 0.0
+var _grind_fx := 0.0
 var _bite_timer := 0.0
 var _grade_timer := 0.0
 var _grade_level = null
@@ -219,7 +222,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if n > 0:
 			Sfx.play("remove", -6.0, 1.3)
 			GameState.remove_item(&"rock", n)
-			GameState.message.emit("Dumped %d rock" % n)
+			GameState.message.emit("Emptied %d rubble" % n)
 
 
 var _vm_hidden := false
@@ -389,7 +392,7 @@ func _update_aim_info(hit: Dictionary) -> void:
 
 func _use_drill(delta: float, hit: Dictionary) -> void:
 	var t := GameState.hand_tool()
-	tool_hint = "%s   [LMB] drill   [Q] scan   [G] dump rock" % t.display_name
+	tool_hint = "%s   [LMB] drill   [Q] scan   [G] empty rubble" % t.display_name
 	_bite_timer -= delta
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
@@ -398,7 +401,8 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	if ej != null:
 		if ej.kind == "ore" and _bite_timer <= 0.0 and camera.global_position.distance_to(hit.position) < t.reach + 1.0:
 			_bite_timer = t.interval
-			var got := ejecta.mine(ej, maxi(1, roundi(1.2 * t.radius * t.radius)))
+			# Loose ore cuts at the tool rate, at full yield.
+			var got := ejecta.mine(ej, maxi(1, roundi(t.rate_m3_per_min * Digging.ORE_PER_M3 / 60.0 * t.interval)))
 			Sfx.play("bite", -8.0, randf_range(1.1, 1.4))
 			_collect(got)
 			Effects.dig_burst(get_parent(), hit.position, hit.normal, Db.item_color(StringName(ej.item)))
@@ -408,16 +412,27 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	if camera.global_position.distance_to(hit.position) > t.reach or _bite_timer > 0.0:
 		return
 	var slow := 3.0 if GameState.suit_power <= 0.0 else 1.0
-	_bite_timer = t.interval * slow
+	_bite_timer = t.interval
+	# The drill grinds at the tool's rate. Each bite takes out a lump at once,
+	# then the drill has to grind off that much before the next one: sparks
+	# fly the whole time so holding the trigger always shows it working.
+	_grind += t.rate_m3_per_min / 60.0 * t.interval / slow
+	if _grind < 0.0:
+		_grind_fx -= t.interval
+		if _grind_fx <= 0.0:
+			_grind_fx = 0.2
+			Effects.grind(get_parent(), hit.position, hit.normal)
+		return
 	var center: Vector3 = hit.position - hit.normal * t.radius * 0.35
 	var got := Digging.bite(vt, center, t.radius)
 	if Digging.last_status == Digging.BLOCKED:
 		_bite_timer = 0.6
 		GameState.message.emit("That ground is holding something up. Dig further away.")
 		return
+	_grind = minf(0.0, _grind) - Digging.last_volume
 	if not got.is_empty():
 		Sfx.play("bite", -8.0, randf_range(0.85, 1.2))
-	GameState.suit_power = maxf(0.0, GameState.suit_power - t.power_per_bite)
+	GameState.suit_power = maxf(0.0, GameState.suit_power - t.power_per_bite * 5.0 * Digging.last_volume)
 	_collect(got)
 	var best := &"rock"
 	var best_n := 0
@@ -437,7 +452,7 @@ func _collect(got: Dictionary) -> void:
 			GameState.stat("ore_dug", fit)
 			Sfx.play("pickup", -10.0, randf_range(0.95, 1.1))
 	if lost > 0:
-		GameState.message.emit("Pack full. Tip ore into a hopper or smelter, or dump rock with G.")
+		GameState.message.emit("Pack full. Tip ore into a hopper or smelter.")
 
 
 func _use_grader(delta: float, hit: Dictionary) -> void:

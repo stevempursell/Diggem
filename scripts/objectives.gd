@@ -23,7 +23,7 @@ var steps: Array[Dictionary] = [
 		"done": func(): return _has(Fabricator)},
 	{"text": "Make iron plate and copper wire at the fabricator. R on it switches plate and rod.",
 		"done": func(): return GameState.stats.get("parts_made", 0) >= 4},
-	{"text": "Load 10 iron plate and 10 copper wire onto the launch pad with E to send the first delivery.",
+	{"text": "Load 30 iron plate and 30 copper wire onto the launch pad with E to send the first delivery.",
 		"done": func(): return GameState.tier >= 1},
 	{"text": "Work orders unlock machines. Pick the drill rig in the build menu, stand by the lander and press U.",
 		"done": func(): return GameState.orders_paid.has(&"drill_rig")},

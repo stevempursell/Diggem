@@ -45,7 +45,14 @@ func cost_text(cost: Dictionary) -> String:
 		parts.append("%d/%d %s" % [count(id), cost[id], Db.item_name(id).to_lower()])
 	return ", ".join(parts)
 
-var inventory: Dictionary = {}   # item id -> count
+var inventory: Dictionary = {}   # item id -> count (never rock: that is rubble)
+## Rubble (waste rock) in the drill's canister, in m3. Kept apart from the
+## pack, and lost when the canister is full, as in the design doc.
+var rubble := 0
+
+
+func rubble_capacity() -> int:
+	return 60 + 20 * tier
 ## Tiers completed so far. The player is working toward tier `tier + 1`.
 var tier := 0
 ## Goods loaded toward the current tier.
@@ -89,6 +96,8 @@ func strain01() -> float:
 
 
 func count(id: StringName) -> int:
+	if id == &"rock":
+		return rubble
 	return inventory.get(id, 0)
 
 
@@ -103,8 +112,14 @@ func pack_space() -> int:
 	return maxi(0, pack_capacity() - pack_total())
 
 
-## Adds up to `n` items and returns how many fitted.
+## Adds up to `n` items and returns how many fitted. Rock goes to the
+## canister, where any overflow is simply dropped.
 func add_item(id: StringName, n: int) -> int:
+	if id == &"rock":
+		var room := maxi(0, rubble_capacity() - rubble)
+		rubble += mini(n, room)
+		inventory_changed.emit()
+		return n
 	var fit := mini(n, pack_space())
 	if fit > 0:
 		inventory[id] = count(id) + fit
@@ -115,6 +130,10 @@ func add_item(id: StringName, n: int) -> int:
 func remove_item(id: StringName, n: int) -> bool:
 	if count(id) < n:
 		return false
+	if id == &"rock":
+		rubble -= n
+		inventory_changed.emit()
+		return true
 	inventory[id] = count(id) - n
 	if inventory[id] == 0:
 		inventory.erase(id)
@@ -172,9 +191,14 @@ func delivery_progress() -> float:
 	return float(have) / maxf(1.0, need)
 
 
-## Called by a launch pad when its rocket leaves.
-func complete_tier() -> void:
+## Every rocket that leaves eases Strain, whatever it carries.
+func rocket_launched() -> void:
 	strain = maxf(0.0, strain - STRAIN_PER_LAUNCH)
+	stat("launches")
+
+
+## Called when a launch completes the contract.
+func complete_tier() -> void:
 	tier += 1
 	max_suit_power = 100.0 + 20.0 * tier
 	delivered.clear()
@@ -204,6 +228,7 @@ func hand_tool() -> HandToolDef:
 ## Back to a fresh landing.
 func reset() -> void:
 	inventory.clear()
+	rubble = 0
 	tier = 0
 	max_suit_power = 100.0
 	delivered.clear()
@@ -222,6 +247,7 @@ func reset() -> void:
 func save_state() -> Dictionary:
 	return {
 		"inventory": Machine.ids_to_json(inventory),
+		"rubble": rubble,
 		"tier": tier,
 		"delivered": Machine.ids_to_json(delivered),
 		"suit_power": suit_power,
@@ -237,6 +263,9 @@ func save_state() -> Dictionary:
 func load_state(d: Dictionary) -> void:
 	inventory = Machine.ids_from_json(d.get("inventory", {}))
 	tier = int(d.get("tier", 0))
+	# Older saves kept rock in the pack.
+	rubble = mini(int(d.get("rubble", 0)) + int(inventory.get(&"rock", 0)), rubble_capacity())
+	inventory.erase(&"rock")
 	max_suit_power = 100.0 + 20.0 * tier
 	delivered = Machine.ids_from_json(d.get("delivered", {}))
 	suit_power = d.get("suit_power", max_suit_power)

@@ -14,5 +14,5 @@ footprint = Vector2i(1, 1)
 cost = { &"ferrite_plate": 8, &"iron_rod": 4, &"copper_wire": 8, &"lumen_cell": 2 }
 unlock_tier = 2
 hotkey_order = 11
-work_order = { &"field_brace": 6, &"copper_wire": 10 }
+work_order = { &"field_brace": 12, &"copper_wire": 20 }
 collision_height = 2.0

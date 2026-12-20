@@ -5,12 +5,14 @@ extends Machine
 ## beside the rig, so every hole makes a hill. When it has bored as far as its
 ## boom reaches, it stops: moving it to a new face is the player's job.
 
-const BITE_RADIUS := 1.8
-const BITE_INTERVAL := 0.75
+const BITE_RADIUS := 1.3
+## Cubic metres of ground it cuts a minute at full power. One placement bores
+## about 95 m3, so a rig works a face for roughly 20 minutes.
+const RATE_M3_PER_MIN := 5.0
 const REACH := 18.0
 const STEP := 0.5
 const SLOPE := 0.35
-const BUFFER_CAP := 30
+const BUFFER_CAP := 60
 const ROCK_PER_LUMP := 10
 
 var buffer: Array[StringName] = []
@@ -53,10 +55,10 @@ func tick(dt: float) -> void:
 		status = "No power. Build solar arrays or a generator."
 		return
 	spinning = true
-	_timer -= dt * factory.power_ratio
+	# _timer is the volume still to grind before the next bite.
+	_timer -= dt * factory.power_ratio * RATE_M3_PER_MIN / 60.0
 	if _timer > 0.0:
 		return
-	_timer = BITE_INTERVAL
 	var got := Digging.bite(factory.voxel_tool, head, BITE_RADIUS, self)
 	if Digging.last_status == Digging.UNLOADED:
 		# Far from the player the rock isn't loaded. Wait rather than bore
@@ -82,9 +84,10 @@ func tick(dt: float) -> void:
 				best = id
 				best_n = got[id]
 	mined_total += n
+	_timer += Digging.last_volume
 	if n > 0:
 		last_bite = [head, -forward3(), Db.item_color(best)]
-	if n < 3:
+	if Digging.last_volume < 3:
 		var step := forward3() * STEP + Vector3(0, -SLOPE * STEP, 0)
 		head += step
 		travelled += STEP

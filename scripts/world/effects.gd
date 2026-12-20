@@ -97,6 +97,24 @@ static func dig_burst(parent: Node, pos: Vector3, normal: Vector3, rock_color: C
 		s.particle_flag_align_y = true
 
 
+## A few sparks and grit while the drill grinds between bites.
+static func grind(parent: Node, pos: Vector3, normal: Vector3) -> void:
+	_meshes()
+	var s := _make(parent, pos, normal, _spark_mesh, 5, 0.2)
+	s.color = Color(3.0, 1.5, 0.4)
+	s.initial_velocity_min = 4.0
+	s.initial_velocity_max = 8.0
+	s.gravity = Vector3(0, -6, 0)
+	s.particle_flag_align_y = true
+	var g := _make(parent, pos, normal, _chip_mesh, 3, 0.4)
+	g.color = Color(0.55, 0.5, 0.48)
+	g.scale_amount_min = 0.3
+	g.scale_amount_max = 0.6
+	g.initial_velocity_min = 1.5
+	g.initial_velocity_max = 3.0
+	g.gravity = Vector3(0, -12, 0)
+
+
 static func _make(parent: Node, pos: Vector3, normal: Vector3, mesh: Mesh, amount: int, life: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.mesh = mesh

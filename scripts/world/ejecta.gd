@@ -84,7 +84,7 @@ func launch(dist := -1.0, eta := FALL_SECONDS, kind := "") -> Dictionary:
 		if GameState.tier >= 2:
 			ores.append(&"lumenite_ore")
 		d.item = String(ores[_rng.randi() % ores.size()])
-		d.units = _rng.randi_range(120, 320)
+		d.units = _rng.randi_range(1000, 3000)
 		d.total = d.units
 	else:
 		d.bonus = _rng.randf() < 0.2
@@ -274,7 +274,7 @@ func _tint_crystals(n: Node, m: Material) -> void:
 
 
 func _scale_boulder(d: Dictionary, root: Node3D) -> void:
-	var full := lerpf(1.1, 1.6, clampf((d.total - 120) / 200.0, 0.0, 1.0))
+	var full := lerpf(1.1, 1.6, clampf((d.total - 1000) / 2000.0, 0.0, 1.0))
 	root.scale = Vector3.ONE * full * lerpf(0.35, 1.0, pow(float(d.units) / float(d.total), 0.333))
 
 
@@ -297,7 +297,7 @@ func interact(d: Dictionary) -> String:
 	var got: Array[String] = []
 	var req := GameState.current_requirements()
 	for id in req:
-		var n := int(ceil(req[id] * 0.25))
+		var n := int(ceil(req[id] * 0.05))
 		var fit := GameState.add_item(id, n)
 		if fit > 0:
 			got.append("%d %s" % [fit, Db.item_name(id)])

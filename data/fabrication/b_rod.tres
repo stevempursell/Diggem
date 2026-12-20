@@ -8,4 +8,4 @@ input_id = &"iron_ingot"
 input_count = 1
 output_id = &"iron_rod"
 output_count = 1
-seconds = 1.5
+seconds = 2.0

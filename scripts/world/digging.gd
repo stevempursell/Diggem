@@ -5,6 +5,13 @@ extends RefCounted
 ## what you get matches what you removed, voxel by voxel (1 voxel = 1 m3).
 
 
+## One cubic metre of ore rock yields this many units (design doc). Rock comes
+## out as 1 unit of rubble per cubic metre.
+const ORE_PER_M3 := 10
+
+## Cubic metres of solid ground the last bite removed.
+static var last_volume := 0
+
 enum { OK, UNLOADED, BLOCKED }
 
 ## Why the last bite did or didn't happen: OK, UNLOADED (terrain there isn't
@@ -25,9 +32,11 @@ static func bite(vt: VoxelTool, center: Vector3, radius: float, ignore: Object =
 	var hi := Vector3i((center + Vector3.ONE * radius).ceil())
 	if not vt.is_area_editable(AABB(Vector3(lo), Vector3(hi - lo))):
 		last_status = UNLOADED
+		last_volume = 0
 		return got
 	if guard.is_valid() and guard.call(center, radius, ignore):
 		last_status = BLOCKED
+		last_volume = 0
 		return got
 	last_status = OK
 	var total := 0
@@ -40,10 +49,11 @@ static func bite(vt: VoxelTool, center: Vector3, radius: float, ignore: Object =
 				if vt.get_voxel_f(Vector3i(x, y, z)) >= 0.0:
 					continue
 				var id := Geology.material_at(p)
-				got[id] = got.get(id, 0) + 1
+				got[id] = got.get(id, 0) + (1 if id == &"rock" else ORE_PER_M3)
 				total += 1
 	vt.mode = VoxelTool.MODE_REMOVE
 	vt.do_sphere(center, radius)
+	last_volume = total
 	GameState.terrain_consumed += total
 	return got
 
@@ -66,7 +76,7 @@ static func grade(vt: VoxelTool, rect_min: Vector2i, rect_max: Vector2i, level: 
 			for y in range(cut_lo.y, cut_hi.y + 1):
 				if vt.get_voxel_f(Vector3i(x, y, z)) < 0.0:
 					var id := Geology.material_at(Vector3(x, y, z))
-					got[id] = got.get(id, 0) + 1
+					got[id] = got.get(id, 0) + (1 if id == &"rock" else ORE_PER_M3)
 					cut += 1
 			for y in range(fill_lo.y, fill_hi.y + 1):
 				if vt.get_voxel_f(Vector3i(x, y, z)) >= 0.0:

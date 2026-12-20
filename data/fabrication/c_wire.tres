@@ -8,4 +8,4 @@ input_id = &"copper_ingot"
 input_count = 1
 output_id = &"copper_wire"
 output_count = 2
-seconds = 1.5
+seconds = 2.0

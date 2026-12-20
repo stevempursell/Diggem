@@ -519,8 +519,8 @@ func _autotest() -> void:
 		print("FAIL: graded cell is not buildable")
 		ok = false
 	# 3. Build the demo factory and let it run.
-	GameState.add_item(&"ferrite_plate", 10)
-	GameState.add_item(&"copper_wire", 10)
+	GameState.add_item(&"ferrite_plate", 30)
+	GameState.add_item(&"copper_wire", 30)
 	build_demo()
 	var pad: Machine = factory.machine_at(PAD_ORIGIN)
 	pad.interact()
@@ -555,7 +555,7 @@ func _autotest() -> void:
 	var drill_def := Db.machine(&"drill_rig")
 	GameState.orders_paid.erase(&"drill_rig")
 	var locked := not GameState.is_unlocked(drill_def)
-	GameState.add_item(&"ferrite_plate", 10); GameState.add_item(&"iron_rod", 10); GameState.add_item(&"copper_wire", 6)
+	GameState.add_item(&"ferrite_plate", 20); GameState.add_item(&"iron_rod", 20); GameState.add_item(&"copper_wire", 12)
 	print("work order: ", GameState.pay_order(drill_def))
 	if not locked or not GameState.is_unlocked(drill_def) or GameState.count(&"iron_rod") != 0:
 		print("FAIL: work order")
@@ -573,7 +573,7 @@ func _autotest() -> void:
 	GameState.add_item(&"ferrite_plate", 2); GameState.add_item(&"iron_rod", 2)
 	GameState.add_item(&"copper_wire", 4); GameState.add_item(&"lumen_cell", 1)
 	asm.interact()
-	await get_tree().create_timer(6.0).timeout
+	await get_tree().create_timer(8.5).timeout
 	asm.interact()
 	await get_tree().create_timer(9.0).timeout
 	print("assembler: ", asm.describe().replace("\n", " | "))
@@ -641,11 +641,20 @@ func _autotest() -> void:
 	# 11. Two pads, one delivery: only one tier goes up.
 	var pad2 := factory.place(Db.machine(&"launch_pad"), PAD_ORIGIN + Vector2i(4, 0), 0, 0.0)
 	var tier_before := GameState.tier
+	var strain_before := GameState.strain
+	# Split the contract over both rockets (each under its cap), so both fly together.
 	var req := GameState.current_requirements()
+	var flip := false
 	for id in req:
-		GameState.load_delivery(id, req[id])
+		for i in req[id] - GameState.delivered.get(id, 0):
+			var into: LaunchPad = pad2 if flip and pad2.cargo < LaunchPad.CARGO_CAP - 1 else pad_m
+			if into.cargo >= LaunchPad.CARGO_CAP - 1:
+				into = pad2
+			into.accept(id, Vector2i.ZERO)
+			flip = not flip
+	print("two pads: cargo %d and %d, states %d %d" % [pad_m.cargo, pad2.cargo, pad_m.state, pad2.state])
 	await get_tree().create_timer(LaunchPad.LAUNCH_SECONDS + 1.0).timeout
-	print("two pads: tier %d -> %d" % [tier_before, GameState.tier])
+	print("two pads: tier %d -> %d, strain %.0f -> %.0f" % [tier_before, GameState.tier, strain_before, GameState.strain])
 	if GameState.tier != tier_before + 1:
 		print("FAIL: two pads launched one delivery twice")
 		ok = false

@@ -8,4 +8,4 @@ input_id = &"ferrite_ore"
 input_count = 1
 output_id = &"iron_ingot"
 output_count = 1
-seconds = 1.5
+seconds = 2.0

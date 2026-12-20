@@ -8,4 +8,4 @@ input_id = &"lumenite_ore"
 input_count = 3
 output_id = &"lumen_cell"
 output_count = 1
-seconds = 4.0
+seconds = 6.0

@@ -7,7 +7,10 @@ extends Resource
 @export var unlock_tier := 0
 ## Radius of each bite out of the rock, in metres.
 @export var radius := 1.1
-## Seconds between bites while the trigger is held.
+## How fast it cuts, in cubic metres of solid ground a minute. This is the
+## number that sets how hand mining feels: tune it here and in the .tres files.
+@export var rate_m3_per_min := 10.0
+## Shortest time between bites while the trigger is held.
 @export var interval := 0.14
 @export var reach := 4.5
 ## Suit power used per bite.
