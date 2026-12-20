@@ -33,6 +33,8 @@ var clock: DayCycle
 var scanner: Scanner
 var ejecta: Ejecta
 var frozen := true
+## Holds the drill trigger without input, for scripted clips.
+var auto_fire := false
 
 var camera: Camera3D
 var tool := Tool.DRILL
@@ -394,7 +396,7 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	var t := GameState.hand_tool()
 	tool_hint = "%s   [LMB] drill   [Q] scan   [G] empty rubble" % t.display_name
 	_bite_timer -= delta
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not auto_fire and (not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED):
 		return
 	_vm_kick = 1.0
 	var ej = _ejecta_from(hit)

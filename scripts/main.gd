@@ -18,6 +18,8 @@ extends Node3D
 ##   --nohud            hide the HUD (for title art)
 ##   --title            show the title screen in a screenshot
 ##   --buildfx=SEC      restart every machine's build-in effect, shoot SEC seconds in
+##   --clip             play a short scripted drilling and building sequence, then quit
+##                      (record it with Godot's --write-movie out.avi --fixed-fps 30)
 ##   --scan             send a scanner ping as soon as the world is ready
 ##   --eject=ore|pod    drop ejecta 30 m in front of the camera, landing in 3 s
 ##   --quake            set off a tidal quake as soon as the world is ready
@@ -100,7 +102,7 @@ func _ready() -> void:
 		_start("continue")
 	elif _args.has("play"):
 		_start("new")
-	elif _args.has("autotest") or _args.has("shot") or _args.has("demo") or _args.has("cam"):
+	elif _args.has("autotest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip"):
 		_start("memory")
 	else:
 		menus.show_title()
@@ -326,6 +328,8 @@ func _on_world_ready() -> void:
 		_autotest()
 	elif _args.has("shot"):
 		_screenshot()
+	elif _args.has("clip"):
+		_clip()
 
 
 const TIER_RADIO := {
@@ -446,6 +450,52 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F11:
 				for id in [&"ferrite_ore", &"malachite_ore", &"lumenite_ore", &"rock"]:
 					GameState.add_item(id, 50)
+
+
+## A scripted few seconds of hand drilling, then building, for a video clip.
+func _clip() -> void:
+	player.frozen = false
+	player.set_viewmodel_visible(true)
+	player.global_position = Vector3(2, 0.3, 4)
+	player.look_at_angles(deg_to_rad(200.0), deg_to_rad(-38.0))
+	GameState.add_item(&"ferrite_ore", 200); GameState.add_item(&"malachite_ore", 100)
+	GameState.add_item(&"rock", 60)
+	await get_tree().create_timer(1.5).timeout
+	# Drill a short trench, sweeping slowly across.
+	player.tool = Player.Tool.DRILL
+	player.auto_fire = true
+	var t := 0.0
+	while t < 6.0:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		player.look_at_angles(deg_to_rad(200.0 + 14.0 * sin(t * 0.6)), deg_to_rad(-38.0 - t * 2.0))
+	player.auto_fire = false
+	await get_tree().create_timer(0.5).timeout
+	# Build a little line on the flat ground: smelter, then belts toward it.
+	player.tool = Player.Tool.BUILD
+	var plan := [
+		[&"smelter", 160.0, -24.0],
+		[&"conveyor", 140.0, -30.0],
+		[&"conveyor", 128.0, -33.0],
+		[&"hopper", 115.0, -34.0],
+	]
+	var yaw0 := 200.0
+	for step in plan:
+		player.build_index = Db.machines.find(Db.machine(step[0]))
+		var from_yaw := yaw0
+		var turn := 0.0
+		while turn < 0.6:
+			await get_tree().process_frame
+			turn += get_process_delta_time()
+			var k := smoothstep(0.0, 0.6, turn)
+			player.look_at_angles(deg_to_rad(lerpf(from_yaw, step[1], k)), deg_to_rad(step[2]))
+		yaw0 = step[1]
+		await get_tree().create_timer(0.35).timeout
+		player._try_place()
+		await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(1.0).timeout
+	get_tree().quit()
 
 
 func _screenshot() -> void:
