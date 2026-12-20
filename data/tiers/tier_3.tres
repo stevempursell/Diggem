@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TierDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tier_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+tier = 3
+requirements = { &"ferrite_plate": 40, &"copper_coil": 30, &"lumen_cell": 8 }
+shrink = 0.15
+unlock_text = "Later tiers repeat with bigger deliveries"

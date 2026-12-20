@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MachineDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/hopper.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"hopper"
+display_name = "Hopper"
+description = "Stores up to 200 items and feeds them out of its chute. Press E to tip your ore in."
+kind = &"hopper"
+model = ExtResource("2")
+footprint = Vector2i(1, 1)
+cost = { &"ferrite_ore": 4, &"rock": 8 }
+unlock_tier = 0
+hotkey_order = 2
+collision_height = 1.55

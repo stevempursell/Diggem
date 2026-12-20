@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+input_id = &"lumenite_ore"
+input_count = 3
+output_id = &"lumen_cell"
+output_count = 1
+seconds = 4.0

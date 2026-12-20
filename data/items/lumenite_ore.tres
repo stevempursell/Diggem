@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"lumenite_ore"
+display_name = "Lumenite"
+color = Color(0.62, 0.34, 0.86, 1)
+is_ore = true
+deliverable = false

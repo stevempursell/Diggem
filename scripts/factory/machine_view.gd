@@ -1,0 +1,120 @@
+class_name MachineView
+extends Node3D
+## Draws one Machine: its model, spinning parts, items on belts, the rocket.
+## Reads the simulation and never changes it.
+
+var machine: Machine
+var _spinners: Array[Node3D] = []
+var _item_mesh: MeshInstance3D
+var _item_mats: Dictionary = {}
+var _rocket: Node3D
+var _flame: CPUParticles3D
+var _body: StaticBody3D
+var _last_bite_seen: Array = []
+var _spin_speed := 0.0
+
+
+func _ready() -> void:
+	position = machine.center()
+	rotation.y = -machine.dir * PI / 2.0
+	var model: Node3D = machine.def.model.instantiate()
+	add_child(model)
+	_find_spinners(model)
+
+	_body = StaticBody3D.new()
+	_body.collision_layer = Factory.MACHINE_LAYER
+	_body.collision_mask = 0
+	_body.set_meta("machine", machine)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	var fp := Vector2(machine.def.footprint) * Factory.CELL * 0.92
+	box.size = Vector3(fp.x, machine.def.collision_height, fp.y)
+	shape.shape = box
+	shape.position.y = machine.def.collision_height * 0.5
+	_body.add_child(shape)
+	add_child(_body)
+
+	if machine is Conveyor:
+		_item_mesh = MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(0.42, 0.32, 0.38)
+		_item_mesh.mesh = pm
+		_item_mesh.top_level = true
+		_item_mesh.visible = false
+		add_child(_item_mesh)
+	if machine is LaunchPad:
+		_rocket = (load("res://assets/models/rocket.glb") as PackedScene).instantiate()
+		_rocket.position = Vector3(0, 0.38, 0)
+		add_child(_rocket)
+		_flame = CPUParticles3D.new()
+		_flame.amount = 60
+		_flame.lifetime = 0.8
+		_flame.direction = Vector3.DOWN
+		_flame.spread = 14.0
+		_flame.initial_velocity_min = 10.0
+		_flame.initial_velocity_max = 16.0
+		_flame.gravity = Vector3.ZERO
+		_flame.scale_amount_min = 0.6
+		_flame.scale_amount_max = 1.8
+		var fm := SphereMesh.new()
+		fm.radius = 0.3
+		fm.height = 0.6
+		fm.radial_segments = 6
+		fm.rings = 3
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		fm.material = mat
+		_flame.mesh = fm
+		var grad := Gradient.new()
+		grad.set_color(0, Color(4.0, 2.6, 1.2))
+		grad.set_color(1, Color(0.5, 0.45, 0.45))
+		_flame.color_ramp = grad
+		_flame.local_coords = false
+		_flame.emitting = false
+		_rocket.add_child(_flame)
+
+
+func _find_spinners(n: Node) -> void:
+	if n is Node3D and String(n.name).begins_with("Spin"):
+		_spinners.append(n)
+	for c in n.get_children():
+		_find_spinners(c)
+
+
+func _item_material(id: StringName) -> Material:
+	if not _item_mats.has(id):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Db.item_color(id)
+		m.roughness = 0.8
+		_item_mats[id] = m
+	return _item_mats[id]
+
+
+func _process(delta: float) -> void:
+	_spin_speed = move_toward(_spin_speed, 14.0 if machine.spinning else 0.0, delta * 20.0)
+	for s in _spinners:
+		s.rotate_object_local(Vector3.FORWARD, _spin_speed * delta)
+
+	if _item_mesh:
+		var c := machine as Conveyor
+		_item_mesh.visible = c.item != &""
+		if _item_mesh.visible:
+			_item_mesh.global_position = c.item_position()
+			_item_mesh.material_override = _item_material(c.item)
+
+	if machine is DrillRig:
+		var d := machine as DrillRig
+		if not d.last_bite.is_empty() and d.last_bite != _last_bite_seen:
+			_last_bite_seen = d.last_bite
+			Effects.dig_burst(get_parent(), d.last_bite[0], d.last_bite[1], d.last_bite[2])
+			d.last_bite = []
+
+	if _rocket:
+		var pad := machine as LaunchPad
+		var h := pad.rocket_height()
+		_rocket.position.y = 0.38 + h * h * 400.0 + h * 30.0
+		var shake := 0.04 if pad.state == LaunchPad.State.LAUNCHING else 0.0
+		_rocket.position.x = randf_range(-shake, shake)
+		_flame.emitting = pad.state != LaunchPad.State.LOADING
+		_rocket.visible = h < 0.98

@@ -17,12 +17,16 @@ Steve chose Godot 4 with Zylann's Voxel Tools (godot_voxel) on 2026-12-19, over 
 
 ## Where things stand
 
-The Godot project exists, with Voxel Tools and Godot AI in `addons/`. The only scene is `scenes/dig_test.tscn` (script `scripts/dig_test.gd`): blocky rolling ground built in code, a flying camera (WASD, Space up, Shift down, mouse to look), left click digs and right click places stone. It runs on this PC's GTX 1060.
+The first playable prototype is in `scenes/main.tscn` (built in code by `scripts/main.gd`). It has smooth Transvoxel terrain with banded ore veins, first-person hand mining, a Grader for levelling build cells, a 2 m build grid with drill rig, conveyor, hopper, smelter and launch pad, containment tiers that shrink the black hole in the sky, ion storms and suit power. `docs/prototype-notes.md` lists the design calls made for it and what is still missing. The old blocky test is still in `scenes/dig_test.tscn`.
+
+Code is split into `scripts/world` (terrain, geology, sky, storms), `scripts/factory` (machine simulation in plain classes, drawn by `MachineView`), `scripts/player`, `scripts/ui`. Game data lives in `data/` as .tres files and is loaded by the `Db` autoload; progress lives in the `GameState` autoload. `scripts/world/geology.gd` and `shaders/terrain.gdshader` run the same ore maths and must be changed together. Props are made by `tools/blender/make_props.py` (run Blender in the background with it) and exported to `assets/models`.
 
 Only the Windows and Linux x86_64 Voxel Tools binaries are kept in `addons/zylann.voxel/bin`; add the others from the release zip if we ever build for another platform.
 
 To check the game without the editor, run the console exe headless for errors, or save a screenshot:
 `Godot_v4.7.2-stable_win64_console.exe --path F:\Dev\Diggem -- --shot=C:\path\out.png`
+
+Run with `-- --autotest` headless to check digging, grading, the factory and a launch. `tools/shot.sh [args]` saves a screenshot as the next numbered frame in `timelapse/`: Steve wants a frame kept at every visible step so the build can be cut into a timelapse. The other game options are listed at the top of `scripts/main.gd`.
 
 ## This machine
 
@@ -35,7 +39,7 @@ To check the game without the editor, run the console exe headless for errors, o
 
 Each one only answers when its app is running.
 
-- **godot-ai**: Godot AI 4.6.2 (github.com/hi-godot/godot-ai), in `addons/godot_ai` and enabled in `project.godot`. It is an editor addon plus a small Python server that it starts through uv. The Claude Code entry is added from inside the editor: open the project, then in the Godot AI dock use Clients & Tools > Configure for Claude Code. It writes the entry itself because the launch command is pinned to its version. It needs Godot 4.7 or later, and the editor must be open for the tools to answer. It sends usage stats by default, which can be turned off in its settings. A connected agent can run project code in the editor, so only use it on this project.
+- **godot-ai**: Godot AI 4.6.2 (github.com/hi-godot/godot-ai), in `addons/godot_ai` and enabled in `project.godot`. It is an editor addon plus a small Python server that it starts through uv. Its Claude Code entry is already in `.mcp.json` (the same uvx launch command its dock would write, pinned to 4.6.2). When the addon is updated, update the version and the `--exclude-newer` date in `.mcp.json` to match the new `plugin.cfg`, or press Configure in the dock and remove the duplicate. It needs Godot 4.7 or later, and the editor must be open for the tools to answer. It sends usage stats by default, which can be turned off in its settings. A connected agent can run project code in the editor, so only use it on this project.
 - **blender** (`.mcp.json`): the Blender MCP add-on, through `C:\Users\Steve\.local\bin\blender-mcp.exe`. Blender has to be running with the add-on connected. Use it for modelling props, tools, characters and block meshes, and for test renders.
 - Claude.ai connectors (Notion, Google Drive, Docs, Sheets, Gmail, Calendar and others) follow Steve's account and work here without any project setup.
 - The Unreal MCP is still set up for Steve's account in general but isn't used in this project. Pixel-art tools (PixelLab, OpenPixel, Aseprite) are set up for Gasp only.

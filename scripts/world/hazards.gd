@@ -1,0 +1,150 @@
+class_name Hazards
+extends Node3D
+## Ion storms: the planet's environmental pressure.
+## A storm is announced, then rolls in: the sky turns violet, fog closes in,
+## lightning flashes, and anyone standing out in the open drains suit power
+## fast. Rock overhead is shelter, so digging in is the natural answer.
+
+signal phase_changed(phase: int)
+
+enum Phase { CALM, WARNING, STORM }
+
+const CALM_SECONDS := 170.0
+const WARNING_SECONDS := 25.0
+const STORM_SECONDS := 55.0
+
+var sky: SkyRig
+var phase := Phase.CALM
+var time_left := CALM_SECONDS
+## 0 calm, 1 full storm. Visuals and drain follow this, so changes are smooth.
+var intensity := 0.0
+var _flash := 0.0
+var _flash_timer := 2.0
+var _bolt: MeshInstance3D
+var _bolt_mat: StandardMaterial3D
+var _wind: CPUParticles3D
+
+var storm := {
+	"sky_top": Color(0.1, 0.04, 0.16),
+	"sky_horizon": Color(0.32, 0.22, 0.42),
+	"ground_horizon": Color(0.2, 0.17, 0.25),
+	"fog": Color(0.36, 0.28, 0.46),
+	"fog_density": 0.022,
+	"sun_energy": 0.35,
+}
+
+
+func _ready() -> void:
+	_bolt_mat = StandardMaterial3D.new()
+	_bolt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_bolt_mat.albedo_color = Color(2.2, 1.8, 3.2)
+	_bolt_mat.disable_fog = true
+	_bolt = MeshInstance3D.new()
+	_bolt.material_override = _bolt_mat
+	_bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bolt.visible = false
+	add_child(_bolt)
+
+	_wind = CPUParticles3D.new()
+	_wind.amount = 300
+	_wind.lifetime = 1.2
+	_wind.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_wind.emission_box_extents = Vector3(25, 8, 25)
+	_wind.direction = Vector3(1, -0.15, 0.3)
+	_wind.spread = 8.0
+	_wind.gravity = Vector3.ZERO
+	_wind.initial_velocity_min = 22.0
+	_wind.initial_velocity_max = 30.0
+	_wind.local_coords = false
+	var streak := BoxMesh.new()
+	streak.size = Vector3(1.4, 0.03, 0.03)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.albedo_color = Color(0.75, 0.65, 0.9, 0.5)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	streak.material = sm
+	_wind.mesh = streak
+	_wind.particle_flag_align_y = false
+	_wind.emitting = false
+	add_child(_wind)
+
+
+func is_storm() -> bool:
+	return phase == Phase.STORM
+
+
+## Skips straight to the next phase (debug key and screenshots).
+func advance() -> void:
+	time_left = 0.0
+
+
+func _process(delta: float) -> void:
+	time_left -= delta
+	if time_left <= 0.0:
+		match phase:
+			Phase.CALM:
+				phase = Phase.WARNING
+				time_left = WARNING_SECONDS
+				GameState.message.emit("Ion storm approaching. Get under rock or back to the lander.")
+			Phase.WARNING:
+				phase = Phase.STORM
+				time_left = STORM_SECONDS
+				GameState.message.emit("Ion storm. Suit power drains fast in the open.")
+			Phase.STORM:
+				phase = Phase.CALM
+				time_left = CALM_SECONDS
+				GameState.message.emit("The storm has passed.")
+		phase_changed.emit(phase)
+	var target := 1.0 if phase == Phase.STORM else (0.15 if phase == Phase.WARNING else 0.0)
+	intensity = move_toward(intensity, target, delta / 6.0)
+	_apply_look(delta)
+
+
+func _apply_look(delta: float) -> void:
+	if sky == null:
+		return
+	var t := intensity
+	sky.sky_mat.sky_top_color = (sky.calm.sky_top as Color).lerp(storm.sky_top, t)
+	sky.sky_mat.sky_horizon_color = (sky.calm.sky_horizon as Color).lerp(storm.sky_horizon, t)
+	sky.sky_mat.ground_horizon_color = (sky.calm.ground_horizon as Color).lerp(storm.ground_horizon, t)
+	sky.env.fog_light_color = (sky.calm.fog as Color).lerp(storm.fog, t)
+	sky.env.fog_density = lerpf(sky.calm.fog_density, storm.fog_density, t)
+
+	# Lightning
+	_flash = move_toward(_flash, 0.0, delta * 6.0)
+	if t > 0.6:
+		_flash_timer -= delta
+		if _flash_timer <= 0.0:
+			_flash_timer = randf_range(1.5, 5.0)
+			_flash = 1.0
+			_strike()
+	_bolt.visible = _flash > 0.5
+	sky.sun.light_energy = lerpf(sky.calm.sun_energy, storm.sun_energy, t) + _flash * 2.5
+	sky.sun.light_color = Color(1.0, 0.9, 0.78).lerp(Color(0.8, 0.7, 1.0), maxf(t * 0.6, _flash))
+
+	var cam := get_viewport().get_camera_3d()
+	_wind.emitting = t > 0.5
+	if cam:
+		_wind.global_position = cam.global_position + Vector3(-12, 2, -4)
+
+
+## A jagged bolt somewhere out on the horizon.
+func _strike() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var a := randf() * TAU
+	var base := cam.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(60, 140)
+	base.y = cam.global_position.y - 10.0
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var p := base + Vector3(0, 90, 0)
+	var w := 1.2
+	while p.y > base.y:
+		var q := p + Vector3(randf_range(-6, 6), -randf_range(6, 12), randf_range(-6, 6))
+		var side := (q - p).cross(cam.global_position - p).normalized() * w
+		im.surface_add_vertex(p - side); im.surface_add_vertex(p + side); im.surface_add_vertex(q + side)
+		im.surface_add_vertex(p - side); im.surface_add_vertex(q + side); im.surface_add_vertex(q - side)
+		p = q
+	im.surface_end()
+	_bolt.mesh = im

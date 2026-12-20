@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TierDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/tier_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+tier = 1
+requirements = { &"ferrite_plate": 10 }
+shrink = 0.10
+unlock_text = "Drill rig and Hand drill Mk2"

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MachineDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/drill_rig.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"drill_rig"
+display_name = "Drill rig"
+description = "Bores into the face in front of it and sends ore out the back. Waste rock goes to a spoil heap beside it."
+kind = &"drill"
+model = ExtResource("2")
+footprint = Vector2i(1, 1)
+cost = { &"ferrite_plate": 6, &"copper_coil": 2, &"rock": 10 }
+unlock_tier = 1
+hotkey_order = 5
+collision_height = 1.4

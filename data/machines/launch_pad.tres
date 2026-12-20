@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MachineDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/launch_pad.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"launch_pad"
+display_name = "Launch pad"
+description = "Loads deliveries for the defense. Launches when the tier's quota is met."
+kind = &"launch_pad"
+model = ExtResource("2")
+footprint = Vector2i(2, 2)
+cost = { &"ferrite_ore": 12, &"rock": 30 }
+unlock_tier = 0
+hotkey_order = 4
+collision_height = 0.4

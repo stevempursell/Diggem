@@ -1,0 +1,83 @@
+class_name TerrainBuilder
+extends RefCounted
+## Builds the smooth, carvable planet surface: a VoxelTerrain with a
+## Transvoxel (smooth) mesher, fed by a generator graph made in code.
+##
+## Shape of the land: a flat landing site around the origin, then rolling
+## ground broken into terraces and mesas, with 3D noise for cliffs and overhangs.
+
+const VIEW_DISTANCE := 160
+const SPAWN_FLAT_RADIUS := 16.0
+const SPAWN_BLEND := 40.0
+
+
+static func build(seed: int = 1337) -> VoxelTerrain:
+	var terrain := VoxelTerrain.new()
+	terrain.name = "Terrain"
+	terrain.generator = _make_generator(seed)
+	var mesher := VoxelMesherTransvoxel.new()
+	terrain.mesher = mesher
+	terrain.max_view_distance = VIEW_DISTANCE
+	terrain.generate_collisions = true
+	# The playable band is ~100 m above and below the landing site.
+	terrain.bounds = AABB(Vector3(-100000, -112, -100000), Vector3(200000, 224, 200000))
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/terrain.gdshader")
+	Geology.apply_to_material(mat)
+	terrain.material_override = mat
+	return terrain
+
+
+static func _noise(seed: int, period: float, octaves: int, fractal: int) -> ZN_FastNoiseLite:
+	var n := ZN_FastNoiseLite.new()
+	n.seed = seed
+	n.noise_type = ZN_FastNoiseLite.TYPE_OPEN_SIMPLEX_2
+	n.period = period
+	n.fractal_octaves = octaves
+	n.fractal_type = fractal
+	return n
+
+
+static func _make_generator(seed: int) -> VoxelGeneratorGraph:
+	var g := VoxelGeneratorGraph.new()
+	var f: VoxelGraphFunction = g.get_main_function()
+	var x := f.create_node(VoxelGraphFunction.NODE_INPUT_X, Vector2(0, 0))
+	var y := f.create_node(VoxelGraphFunction.NODE_INPUT_Y, Vector2(0, 100))
+	var z := f.create_node(VoxelGraphFunction.NODE_INPUT_Z, Vector2(0, 200))
+
+	var hills := f.create_node(VoxelGraphFunction.NODE_FAST_NOISE_2D, Vector2(200, 0))
+	f.set_node_param(hills, 0, _noise(seed, 260.0, 4, ZN_FastNoiseLite.FRACTAL_FBM))
+	f.add_connection(x, 0, hills, 0)
+	f.add_connection(z, 0, hills, 1)
+
+	var ridges := f.create_node(VoxelGraphFunction.NODE_FAST_NOISE_2D, Vector2(200, 150))
+	f.set_node_param(ridges, 0, _noise(seed + 7, 140.0, 3, ZN_FastNoiseLite.FRACTAL_RIDGED))
+	f.add_connection(x, 0, ridges, 0)
+	f.add_connection(z, 0, ridges, 1)
+
+	var rough := f.create_node(VoxelGraphFunction.NODE_FAST_NOISE_3D, Vector2(200, 300))
+	f.set_node_param(rough, 0, _noise(seed + 13, 34.0, 2, ZN_FastNoiseLite.FRACTAL_FBM))
+	f.add_connection(x, 0, rough, 0)
+	f.add_connection(y, 0, rough, 1)
+	f.add_connection(z, 0, rough, 2)
+
+	# k is 0 on the landing site and 1 out in the wilds.
+	var expr := f.create_node(VoxelGraphFunction.NODE_EXPRESSION, Vector2(400, 100))
+	var k := "clamp((sqrt(x*x + z*z) - %.1f) / %.1f, 0.0, 1.0)" % [SPAWN_FLAT_RADIUS, SPAWN_BLEND]
+	var h := "(hills * 26.0 + ridges * 9.0 + 4.0)"
+	var terraced := "lerp(%s, stepify(%s, 5.0), 0.6)" % [h, h]
+	f.set_node_param(expr, 0, "y - %s * (%s + rough * 3.5)" % [k, terraced])
+	f.set_expression_node_inputs(expr, PackedStringArray(["x", "y", "z", "hills", "ridges", "rough"]))
+	f.add_connection(x, 0, expr, 0)
+	f.add_connection(y, 0, expr, 1)
+	f.add_connection(z, 0, expr, 2)
+	f.add_connection(hills, 0, expr, 3)
+	f.add_connection(ridges, 0, expr, 4)
+	f.add_connection(rough, 0, expr, 5)
+
+	var out := f.create_node(VoxelGraphFunction.NODE_OUTPUT_SDF, Vector2(600, 100))
+	f.add_connection(expr, 0, out, 0)
+	var result := g.compile()
+	if not result.get("success", false):
+		push_error("Terrain graph failed to compile: %s" % result)
+	return g

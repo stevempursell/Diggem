@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HandToolDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/hand_tool_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"hand_drill_mk1"
+display_name = "Hand drill Mk1"
+unlock_tier = 0
+radius = 1.1
+interval = 0.16
+reach = 4.5
+power_per_bite = 0.22

@@ -1,0 +1,99 @@
+class_name Machine
+extends RefCounted
+## Simulation state of one placed machine. No nodes in here: MachineView reads
+## this to draw it, so the factory could run without being seen (or on a server).
+
+const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+## Items can hop between neighbours whose bases differ by up to this much.
+const MAX_STEP := 1.6
+
+var def: MachineDef
+var factory: Factory
+var cell: Vector2i         # lowest corner cell of the footprint
+var dir := 0               # 0 = -Z, 1 = +X, 2 = +Z, 3 = -X
+var base_y := 0.0          # ground height it stands on
+var status := ""
+var spinning := false      # for views: is it working right now
+
+
+func _init(d: MachineDef, f: Factory, c: Vector2i, rotation: int, y: float) -> void:
+	def = d
+	factory = f
+	cell = c
+	dir = rotation
+	base_y = y
+
+
+func cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for x in def.footprint.x:
+		for z in def.footprint.y:
+			out.append(cell + Vector2i(x, z))
+	return out
+
+
+func forward() -> Vector2i:
+	return DIRS[dir]
+
+
+func forward3() -> Vector3:
+	var f := forward()
+	return Vector3(f.x, 0, f.y)
+
+
+func center() -> Vector3:
+	return Vector3((cell.x + def.footprint.x * 0.5) * Factory.CELL, base_y,
+		(cell.y + def.footprint.y * 0.5) * Factory.CELL)
+
+
+func front_cell() -> Vector2i:
+	return cell + forward()
+
+
+func back_cell() -> Vector2i:
+	return cell - forward()
+
+
+## Offer an item from a neighbouring cell. Returns true if it was taken.
+func accept(_item: StringName, _from: Vector2i) -> bool:
+	return false
+
+
+## Hands an item to whatever stands in `to_cell`.
+func push(item: StringName, to_cell: Vector2i) -> bool:
+	var target := factory.machine_at(to_cell)
+	if target == null or target == self:
+		return false
+	if absf(target.base_y - base_y) > MAX_STEP:
+		return false
+	return target.accept(item, cell)
+
+
+func tick(_dt: float) -> void:
+	pass
+
+
+## The player pressed E on it. Returns a line for the HUD.
+func interact() -> String:
+	return ""
+
+
+## One or two lines shown when the player looks at it.
+func describe() -> String:
+	return def.display_name + ("\n" + status if status else "")
+
+
+## Items held inside, returned to the player when it is taken down.
+func held_items() -> Dictionary:
+	return {}
+
+
+static func _add(d: Dictionary, id: StringName, n: int) -> void:
+	d[id] = d.get(id, 0) + n
+
+
+static func _sum(d: Dictionary) -> int:
+	var t := 0
+	for k in d:
+		t += d[k]
+	return t
