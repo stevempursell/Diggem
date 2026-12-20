@@ -109,6 +109,7 @@ func _build_all() -> void:
 	streams["tier"] = _to_stream(_chime([523.25, 659.25, 783.99, 1046.5], 0.14, 1.6), false)
 	streams["message"] = _to_stream(_chime([660.0, 880.0], 0.07, 0.5), false)
 	streams["step"] = _to_stream(_step(), false)
+	streams["radio"] = _to_stream(_radio(), false)
 
 
 func _to_stream(data: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
@@ -278,6 +279,20 @@ func _chime(notes: Array, gap: float, dur: float) -> PackedFloat32Array:
 			var t := float(i - start) / RATE
 			a[i] += (sin(TAU * notes[n] * t) + 0.3 * sin(TAU * notes[n] * 2.0 * t)) * 0.22 * exp(-t * 3.0)
 	return a
+
+
+## Two short squelch clicks and a carrier blip, like a radio keying up.
+func _radio() -> PackedFloat32Array:
+	var d := _buf(0.22)
+	for i in d.size():
+		var t := float(i) / RATE
+		var v := 0.0
+		if t < 0.03 or (t > 0.17 and t < 0.2):
+			v = _noise() * 0.25
+		elif t > 0.05 and t < 0.15:
+			v = sin(TAU * 1450.0 * t) * 0.12 * (1.0 - absf(t - 0.1) / 0.05)
+		d[i] = v
+	return d
 
 
 func _step() -> PackedFloat32Array:

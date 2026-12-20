@@ -53,12 +53,17 @@ func _process(delta: float) -> void:
 		(_marker.material_override as StandardMaterial3D).albedo_color.a = 0.35 * clampf(_marker_time / 20.0, 0.0, 1.0)
 	player.camera.h_offset = _rng.randf_range(-1, 1) * 0.06 * shaking
 	player.camera.v_offset = _rng.randf_range(-1, 1) * 0.05 * shaking
+	# Quakes arrive with tier 2, and come more often as Strain rises.
+	if GameState.tier < 2:
+		time_left = maxf(time_left, 120.0)
+		return
 	time_left -= delta
 	if time_left <= 0.0:
 		if hazards and hazards.is_storm():
 			time_left = 30.0
 			return
-		time_left = _rng.randf_range(MIN_GAP, MAX_GAP)
+		var gap := lerpf(MAX_GAP * 1.25, MIN_GAP * 0.6, GameState.strain01())
+		time_left = gap * _rng.randf_range(0.8, 1.2)
 		quake()
 
 

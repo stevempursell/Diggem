@@ -39,6 +39,8 @@ var _clock_label: Label
 var _goal: Label
 var _goal_panel: PanelContainer
 var _saved: Label
+var _strain_label: Label
+var _strain_bar: ProgressBar
 var _compass: Control
 var _font: Font
 
@@ -56,6 +58,8 @@ func _ready() -> void:
 	_tier_label = _label(v, "CONTAINMENT TIER 0", 17)
 	_tier_bar = _bar(v, ACCENT)
 	_tier_needs = _label(v, "", 13, TEXT.darkened(0.15))
+	_strain_label = _label(v, "STRAIN", 12, Color(0.8, 0.6, 1.0))
+	_strain_bar = _bar(v, Color(0.72, 0.45, 1.0))
 	_goal_panel = PanelContainer.new()
 	_goal_panel.add_theme_stylebox_override("panel", _style(ACCENT.darkened(0.2), Color(0.12, 0.08, 0.04, 0.75)))
 	v.add_child(_goal_panel)
@@ -147,6 +151,7 @@ func _ready() -> void:
 	_messages.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_messages)
 	GameState.message.connect(_on_message)
+	GameState.radio.connect(_on_radio)
 
 	_help = _panel(root, Control.PRESET_CENTER, Vector2.ZERO, Vector2(560, 0))
 	_label(_help, HELP_TEXT, 15)
@@ -349,6 +354,35 @@ func _on_message(text: String) -> void:
 	tw.tween_callback(row.queue_free)
 
 
+func _on_radio(text: String) -> void:
+	Sfx.play("radio", -8.0)
+	var row := CenterContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_messages.add_child(row)
+	var pc := PanelContainer.new()
+	var sb := _style(Color(0.4, 0.9, 1.0, 0.6), Color(0.03, 0.08, 0.1, 0.78))
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.custom_minimum_size.x = 520
+	row.add_child(pc)
+	var v := VBoxContainer.new()
+	pc.add_child(v)
+	_label(v, "LATTICE CONTROL", 11, Color(0.45, 0.9, 1.0))
+	var l := _label(v, text, 16, Color(0.9, 0.97, 1.0))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 490
+	while _messages.get_child_count() > 4:
+		var old := _messages.get_child(0)
+		_messages.remove_child(old)
+		old.queue_free()
+	var tw := row.create_tween()
+	tw.tween_interval(9.0)
+	tw.tween_property(row, "modulate:a", 0.0, 1.2)
+	tw.tween_callback(row.queue_free)
+
+
 func _process(_delta: float) -> void:
 	_tier_label.text = "CONTAINMENT TIER %d" % GameState.tier
 	_tier_bar.value = GameState.delivery_progress()
@@ -357,6 +391,8 @@ func _process(_delta: float) -> void:
 	for id in req:
 		needs.append("  %s  %d / %d" % [Db.item_name(id), GameState.delivered.get(id, 0), req[id]])
 	_tier_needs.text = "\n".join(needs)
+	_strain_label.text = "STRAIN %d" % int(GameState.strain)
+	_strain_bar.value = GameState.strain01()
 
 	_consumed.text = "%s m3" % _thousands(int(GameState.terrain_consumed))
 	_power_bar.value = GameState.suit_power / GameState.max_suit_power
@@ -371,7 +407,11 @@ func _process(_delta: float) -> void:
 	_power_label.text = "SUIT POWER %d%s" % [int(GameState.suit_power), power_note]
 	if hazards:
 		match hazards.phase:
-			Hazards.Phase.CALM: _storm_label.text = "Weather calm. Next storm in %d s" % int(hazards.time_left)
+			Hazards.Phase.CALM:
+				if hazards.active():
+					_storm_label.text = "Weather calm. Next storm in %d s" % int(hazards.time_left)
+				else:
+					_storm_label.text = "Skies quiet"
 			Hazards.Phase.WARNING: _storm_label.text = "ION STORM IN %d s" % int(hazards.time_left)
 			Hazards.Phase.STORM: _storm_label.text = "ION STORM  %d s left" % int(hazards.time_left)
 

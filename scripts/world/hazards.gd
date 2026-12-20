@@ -85,7 +85,18 @@ func advance() -> void:
 	time_left = 0.0
 
 
+## Storms start once the player is launching (tier 1). Strain sets how long the calm lasts.
+func active() -> bool:
+	return GameState.tier >= 1
+
+
+func calm_seconds() -> float:
+	return lerpf(420.0, 150.0, GameState.strain01())
+
+
 func _process(delta: float) -> void:
+	if phase == Phase.CALM and not active():
+		time_left = maxf(time_left, 90.0)
 	time_left -= delta
 	if time_left <= 0.0:
 		match phase:
@@ -99,8 +110,7 @@ func _process(delta: float) -> void:
 				GameState.message.emit("Ion storm. Suit power drains fast in the open.")
 			Phase.STORM:
 				phase = Phase.CALM
-				# The bigger the black hole, the shorter the calm between storms.
-				time_left = CALM_SECONDS / clampf(GameState.black_hole_size, 0.6, 2.0)
+				time_left = calm_seconds()
 				GameState.message.emit("The storm has passed.")
 		phase_changed.emit(phase)
 	var target := 1.0 if phase == Phase.STORM else (0.15 if phase == Phase.WARNING else 0.0)

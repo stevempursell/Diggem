@@ -6,6 +6,8 @@ signal inventory_changed
 signal tier_changed(tier: int)
 signal delivery_changed
 signal message(text: String)
+## Lattice Control, the only voice in the game.
+signal radio(text: String)
 
 ## The suit grows with each tier: bigger pack, more power.
 func pack_capacity() -> int:
@@ -20,7 +22,14 @@ var suit_power := 100.0
 var max_suit_power := 100.0
 ## Cubic metres of planet removed by the player and their machines.
 var terrain_consumed := 0.0
-## Black hole size, where 1.0 is its size at landing. Grows slowly, shrinks with deliveries.
+## How hard the Hollow is pulling on Brink, 0..100. Rises 1 point every 3
+## minutes, falls 10 with every launch. Sets how often storms, quakes and
+## ejecta come. The Hollow's size in the sky is drawn from it.
+var strain := 20.0
+const STRAIN_PER_SECOND := 1.0 / 180.0
+const STRAIN_PER_LAUNCH := 10.0
+var _strain_warned := false
+## Black hole size for the sky, from Strain.
 var black_hole_size := 1.0
 var play_time := 0.0
 ## Running counts the guided objectives read: ore_dug, goods_made, machine_fed, lumen_made.
@@ -33,8 +42,18 @@ func stat(key: String, n := 1) -> void:
 
 func _process(delta: float) -> void:
 	play_time += delta
-	# Growth slows down the bigger it gets, so it never runs away.
-	black_hole_size += delta * 0.0025 / black_hole_size
+	strain = minf(100.0, strain + delta * STRAIN_PER_SECOND)
+	black_hole_size = 0.7 + strain / 100.0 * 0.8
+	if strain > 75.0 and not _strain_warned:
+		_strain_warned = true
+		radio.emit("Strain's past seventy-five, Breaker. The Hollow is pulling hard. We need cargo.")
+	elif strain < 60.0:
+		_strain_warned = false
+
+
+## Strain as 0..1.
+func strain01() -> float:
+	return strain / 100.0
 
 
 func count(id: StringName) -> int:
@@ -123,7 +142,7 @@ func delivery_progress() -> float:
 
 ## Called by a launch pad when its rocket leaves.
 func complete_tier() -> void:
-	black_hole_size = maxf(0.4, black_hole_size * (1.0 - Db.tier_shrink(tier)))
+	strain = maxf(0.0, strain - STRAIN_PER_LAUNCH)
 	tier += 1
 	max_suit_power = 100.0 + 20.0 * tier
 	delivered.clear()
@@ -158,6 +177,7 @@ func reset() -> void:
 	delivered.clear()
 	suit_power = max_suit_power
 	terrain_consumed = 0.0
+	strain = 20.0
 	black_hole_size = 1.0
 	play_time = 0.0
 	stats.clear()
@@ -172,7 +192,7 @@ func save_state() -> Dictionary:
 		"delivered": Machine.ids_to_json(delivered),
 		"suit_power": suit_power,
 		"terrain_consumed": terrain_consumed,
-		"black_hole_size": black_hole_size,
+		"strain": strain,
 		"play_time": play_time,
 		"stats": stats,
 	}
@@ -185,7 +205,7 @@ func load_state(d: Dictionary) -> void:
 	delivered = Machine.ids_from_json(d.get("delivered", {}))
 	suit_power = d.get("suit_power", max_suit_power)
 	terrain_consumed = d.get("terrain_consumed", 0.0)
-	black_hole_size = d.get("black_hole_size", 1.0)
+	strain = d.get("strain", 20.0)
 	play_time = d.get("play_time", 0.0)
 	stats = d.get("stats", {})
 	inventory_changed.emit()

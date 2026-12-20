@@ -45,6 +45,7 @@ var _args := {}
 var _ready_done := false
 var _demo_built := false
 var _saving := false
+var _loading := false
 var _save_enabled := false
 var _pending_load := {}
 var _autosave_left := AUTOSAVE_SECONDS
@@ -243,9 +244,12 @@ func _on_world_ready() -> void:
 	if _pending_load.is_empty():
 		# The lander came with one launch pad, set down on the flat landing site.
 		factory.place(Db.machine(&"launch_pad"), PAD_ORIGIN, 0, 0.0)
-		GameState.message.emit("Landed. Dig out ore with the hand drill, smelt it, and launch it from the pad. F1 for controls.")
+		GameState.message.emit("F1 for controls.")
+		GameState.radio.emit("Breaker, this is Lattice Control. Your pod is down on Brink. Dig ore, smelt it, and put plate on that launch pad. The Hollow isn't waiting.")
 	else:
+		_loading = true
 		SaveGame.apply(self, _pending_load)
+		_loading = false
 		_pending_load = {}
 		GameState.message.emit("Welcome back. Containment tier %d." % GameState.tier)
 	if _args.has("demo"):
@@ -284,8 +288,18 @@ func _on_world_ready() -> void:
 		_screenshot()
 
 
-func _on_tier(_t: int) -> void:
+const TIER_RADIO := {
+	1: "Cargo received. That's one more segment of the Lattice holding. You're launching now, which makes you loud: expect ion storms from here on. Get under rock when they come.",
+	2: "Received. Your crust is starting to flex under the Hollow's pull. Expect quakes. The fissures they open are worth a look.",
+	3: "Received. The segment is holding. We're cleared to send you assembler plans. Cores, Breaker. We need cores.",
+}
+
+
+func _on_tier(t: int) -> void:
+	if _loading:
+		return
 	Sfx.play("tier", -2.0)
+	GameState.radio.emit(TIER_RADIO.get(t, "Cargo received. Segment %d is holding. Strain is down. Keep it coming." % t))
 	if _save_enabled:
 		save_now()
 
