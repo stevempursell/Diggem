@@ -18,9 +18,28 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import kit  # noqa: E402
-from kit import bolts, box, cyl, empty, gauge, gear_y, hazard, ladder, pipe, prism, radial, slats, tube  # noqa: E402
+from kit import bolts, box, cyl, empty, fan, gauge, gear_y, hazard, ladder, pipe, prism, radial, slats, tube, turner  # noqa: E402
 
 PI = math.pi
+
+
+def _beacon(name, loc, parent, size=0.08):
+    """A warning beacon that sweeps round: a lamp, a reflector and a cage."""
+    t = turner(name, loc, "Z", parent)
+    box(f"{name}Lamp", (size, size * 1.2, size), (0, 0, 0), "warn", size * 0.15, parent=t)
+    box(f"{name}Mirror", (size * 1.5, size * 1.3, size * 0.2), (0, 0, size * 0.7), "steel_light", 0.0, parent=t)
+    box(f"{name}Cap", (size * 1.5, size * 0.25, size * 1.6), (0, size * 0.7, size * 0.1), "dark", 0.0, parent=t)
+    return t
+
+
+def _dish(name, loc, parent, radius=0.4):
+    """A dish on a yoke that drifts round, scanning the sky."""
+    t = turner(name, loc, "Z", parent)
+    cyl(f"{name}Yoke", radius * 0.18, radius * 0.5, (0, radius * 0.25, 0), "steel", rot=(PI / 2, 0, 0), verts=8, bevel=0.0, parent=t)
+    cyl(f"{name}Bowl", radius, radius * 0.4, (0, radius * 0.62, -radius * 0.1), "white", rot=(PI / 2 - 0.6, 0, 0), verts=10, radius2=radius * 0.25, bevel=0.0, parent=t)
+    cyl(f"{name}Feed", radius * 0.06, radius * 0.7, (0, radius * 0.9, -radius * 0.3), "dark", rot=(PI / 2 - 0.6, 0, 0), verts=6, bevel=0.0, parent=t)
+    box(f"{name}Horn", (radius * 0.2, radius * 0.2, radius * 0.2), (0, radius * 1.17, -radius * 0.5), "orange", 0.01, parent=t)
+    return t
 
 
 # ---------------------------------------------------------------------------
@@ -72,7 +91,7 @@ def drill_rig():
     box("LampBar", (0.5, 0.1, 0.07), (cx, cy + 0.22, 1.43), "dark", 0.015, parent=root)
     for i, lx in enumerate((-0.15, 0.0, 0.15)):
         box(f"Lamp{i}", (0.09, 0.03, 0.045), (cx + lx, cy + 0.27, 1.43), "lamp", 0.0, parent=root)
-    box("Beacon", (0.08, 0.08, 0.08), (cx + 0.22, cy - 0.25, 1.44), "warn", 0.01, parent=root)
+    _beacon("TurnSlowBeacon", (cx + 0.22, cy - 0.25, 1.45), root, 0.07)
     pipe("Handrail", [(cx + 0.33, cy - 0.3, 0.76), (cx + 0.33, cy - 0.3, 1.25), (cx + 0.33, cy + 0.25, 1.25), (cx + 0.33, cy + 0.25, 0.76)], 0.018, "yellow", parent=root)
 
     # Engine house at the back left: vents, radiator and an exhaust stack.
@@ -126,6 +145,10 @@ def drill_rig():
         box(f"Flight{i}", (r, 0.035, 0.06), (math.cos(a) * r * 0.5, 0.16 + t * 0.5, math.sin(a) * r * 0.5), "steel_light", 0.0, rot=(0, -a, 0), parent=spin)
     cyl("Tip", 0.07, 0.16, (0, 0.74, 0), "orange", rot=(-PI / 2, 0, 0), verts=6, bevel=0.0, radius2=0.0, parent=spin)
 
+
+    # Radiator fan behind a guard ring, turning while the rig works.
+    tube("FanGuard", 0.17, 0.03, 0.06, (ex, ey - 0.3, 0.95), "dark", rot=(PI / 2, 0, 0), verts=12, parent=root)
+    fan("Rad", 0.14, 5, turner("SpinFan", (ex, ey - 0.31, 0.95), "Y", root))
     kit.finish_model(root)
     kit.export("drill_rig")
 
@@ -195,6 +218,14 @@ def smelter():
     slats("BlowerVent", (0.5, 0.06, 0.3), (-0.77, -0.08, 0.95), 4, rot=(0, 0, PI / 2), parent=root)
     pipe("AirPipe", [(-0.8, -0.5, 0.95), (-0.95, -0.5, 0.95), (-0.95, -0.5, 1.55), (-0.3, -0.5, 1.75)], 0.06, "steel", parent=root)
     ladder("Ladder", 1.4, (0.79, -0.55, 0.22), parent=root, width=0.3, rot=(0, 0, PI / 2))
+
+    # Forced-air blower on the left, and a cowl turbine turning in the stack's draught.
+    tube("BlowerCase", 0.26, 0.04, 0.12, (-0.84, -0.08, 0.95), "orange", rot=(0, PI / 2, 0), verts=12, parent=root)
+    fan("Blower", 0.21, 6, turner("SpinBlower", (-0.86, -0.08, 0.95), "X", root))
+    cowl = turner("TurnSlowCowl", (cx, cy, 2.95), "Z", root)
+    for i in range(6):
+        a = i * math.tau / 6
+        box(f"Vane{i}", (0.05, 0.16, 0.18), (math.cos(a) * 0.22, 0, math.sin(a) * 0.22), "steel_light", 0.0, rot=(0, -a + 0.6, 0), parent=cowl)
     kit.finish_model(root)
     kit.export("smelter")
 
@@ -248,6 +279,9 @@ def fabricator():
     box("ConsolePost", (0.1, 0.1, 0.6), (-0.82, 0.55, 0.55), "steel", 0.0, parent=root)
     box("Console", (0.12, 0.42, 0.3), (-0.84, 0.55, 0.95), "green_dark", 0.03, rot=(0, -0.35, 0), parent=root)
     box("Screen", (0.02, 0.3, 0.18), (-0.91, 0.55, 0.97), "screen", 0.0, rot=(0, -0.35, 0), parent=root)
+
+    tube("MotorFanGuard", 0.13, 0.025, 0.05, (-0.4, -0.95, 0.5), "dark", rot=(PI / 2, 0, 0), verts=10, parent=root)
+    fan("Motor", 0.1, 4, turner("SpinMotorFan", (-0.4, -0.96, 0.5), "Y", root))
     kit.finish_model(root)
     kit.export("fabricator")
 
@@ -270,7 +304,10 @@ def assembler():
         box(f"Clamp{i}", (0.06, 0.12, 0.22), (math.cos(a) * 0.27, 0.05 + math.sin(a) * 0.27, 1.12), "orange", 0.01, rot=(0, 0, a), parent=root)
     cyl("CoreTop", 0.16, 0.26, (0, 0.05, 1.37), "lamp", verts=6, radius2=0.0, bevel=0.0, parent=root)
     cyl("CoreBottom", 0.16, 0.2, (0, 0.05, 1.14), "lamp", verts=6, radius2=0.0, bevel=0.0, rot=(PI, 0, 0), parent=root)
-    tube("CoreRing", 0.26, 0.03, 0.04, (0, 0.05, 1.26), "lamp", verts=12, parent=root)
+    ring = turner("TurnSlowRing", (0, 0.05, 1.26), "Z", root)
+    tube("CoreRing", 0.26, 0.03, 0.04, (0, 0, 0), "lamp", rot=(PI / 2, 0, 0), verts=12, parent=ring)
+    for sx in (-1, 1):
+        box(f"RingNode{sx}", (0.07, 0.07, 0.07), (sx * 0.26, 0, 0), "orange", 0.01, parent=ring)
 
     # Gantry straddling the bench, a trolley over the core.
     gy = 0.05
@@ -338,6 +375,14 @@ def conveyor():
     # Direction chevrons on the lip.
     for side in (-1, 1):
         prism(f"Arrow{side}", [(-0.06, -0.08), (0.06, -0.08), (0.0, 0.08)], 0.01, (side * 0.43, 0.55, top + 0.076), (1, 0, 0), (0, 1, 0), "yellow", parent=root)
+
+    # The end rollers turn while the belt carries something: marked hub caps
+    # outside the rails make it readable.
+    for tag, y in (("A", -0.8), ("B", 0.8)):
+        r = turner(f"SpinRoller{tag}", (0, y, top - 0.07), "X", root)
+        for s in (-1, 1):
+            cyl(f"Cap{tag}{s}", 0.065, 0.03, (0, s * 0.495, 0), "steel_light", rot=(PI / 2, 0, 0), verts=8, bevel=0.0, parent=r)
+            box(f"CapMark{tag}{s}", (0.11, 0.012, 0.03), (0, s * 0.512, 0), "yellow", 0.0, parent=r)
     kit.finish_model(root)
     kit.export("conveyor")
 
@@ -394,9 +439,9 @@ def lander():
 
     # Mast with a dish and a beacon, a cargo pod on the side.
     cyl("Mast", 0.05, 1.3, (0.45, -0.25, 4.1), "steel", verts=6, bevel=0.0, parent=root)
-    cyl("Dish", 0.45, 0.18, (0.45, -0.25, 4.8), "white", verts=10, radius2=0.12, rot=(0.5, 0, 0.6), bevel=0.0, parent=root)
-    cyl("Feed", 0.03, 0.3, (0.45, -0.18, 4.95), "dark", verts=6, bevel=0.0, rot=(0.5, 0, 0.6), parent=root)
-    box("Beacon", (0.12, 0.12, 0.12), (-0.35, 0.2, 3.85), "warn", 0.02, parent=root)
+    _dish("TurnSlowDish", (0.45, -0.25, 4.75), root, 0.45)
+    cyl("BeaconPost", 0.04, 0.2, (-0.35, 0.2, 3.76), "steel", verts=6, bevel=0.0, parent=root)
+    _beacon("TurnSlowBeacon", (-0.35, 0.2, 3.9), root, 0.11)
     box("Pod", (0.6, 0.8, 0.9), (-1.42, -0.4, 1.95), "orange", 0.06, rot=(0, 0, -0.35), parent=root)
     hazard("PodHazard", 0.6, 0.1, (-1.62, -0.33, 2.2), (math.cos(-0.35 + PI / 2), math.sin(-0.35 + PI / 2), 0), (0, 0, 1), parent=root)
 
@@ -416,7 +461,7 @@ def hopper():
     root = empty("Hopper")
     # Tapered bin, green, with an orange rim and ribbed sides.
     cyl("Bin", 1.28, 0.95, (0, 0, 1.0), "green", verts=4, radius2=0.92, rot=(0, 0, PI / 4), bevel=0.05, parent=root)
-    box("Fill", (1.36, 1.36, 0.08), (0, 0, 1.38), "rubber", 0.0, parent=root)
+    box("Fill", (1.6, 1.6, 0.03), (0, 0, 1.485), "rubber", 0.0, parent=root)
     for side in (-1, 1):
         box(f"RimX{side}", (1.92, 0.18, 0.16), (0, side * 0.87, 1.5), "orange", 0.04, parent=root)
         box(f"RimY{side}", (0.18, 1.92, 0.16), (side * 0.87, 0, 1.5), "orange", 0.04, parent=root)
@@ -435,6 +480,16 @@ def hopper():
     box("Chute", (0.5, 0.42, 0.32), (0, 0.78, 0.42), "orange", 0.03, rot=(-0.2, 0, 0), parent=root)
     box("ChuteMouth", (0.38, 0.06, 0.2), (0, 0.99, 0.38), "rubber", 0.0, rot=(-0.2, 0, 0), parent=root)
     box("Gate", (0.06, 0.12, 0.3), (0.29, 0.8, 0.5), "dark", 0.01, parent=root)
+
+    # A paddle shaft across the bin keeps the ore from bridging.
+    for s in (-1, 1):
+        box(f"Bearing{s}", (0.14, 0.2, 0.2), (s * 0.9, 0, 1.52), "steel", 0.02, parent=root)
+    box("AgitatorMotor", (0.26, 0.3, 0.28), (1.08, 0, 1.52), "orange", 0.03, parent=root)
+    ag = turner("TurnSlowAgitator", (0, 0, 1.5), "X", root)
+    cyl("Shaft", 0.04, 1.7, (0, 0, 0), "steel_light", rot=(PI / 2, 0, 0), verts=8, bevel=0.0, parent=ag)
+    for i in range(5):
+        a = i * 1.3
+        box(f"Paddle{i}", (0.06, 0.2, 0.34), (0, -0.56 + i * 0.28, 0), "steel", 0.01, rot=(0, a, 0), parent=ag)
     kit.finish_model(root)
     kit.export("hopper")
 
@@ -475,6 +530,12 @@ def splitter():
         box(f"Paddle{i}", (0.46, 0.06, 0.16), (math.cos(a) * 0.25, math.sin(a) * 0.25, 0), "yellow", 0.01, rot=(0, 0, a), parent=spin)
     for name, loc, rot in (("ArrowF", (0, 0.78, 0.43), 0), ("ArrowL", (-0.78, 0, 0.43), PI / 2), ("ArrowR", (0.78, 0, 0.43), -PI / 2)):
         prism(name, [(-0.09, -0.09), (0.09, -0.09), (0.0, 0.1)], 0.012, loc, (math.cos(rot), math.sin(rot), 0), (-math.sin(rot), math.cos(rot), 0), "yellow", parent=root)
+
+    # A drive motor on one corner with a belt guard to the rotor hub.
+    box("Drive", (0.3, 0.3, 0.3), (0.67, -0.67, 0.44), "green", 0.03, parent=root)
+    slats("DriveVent", (0.2, 0.03, 0.16), (0.67, -0.83, 0.44), 3, rot=(0, 0, PI), parent=root)
+    box("BeltGuard", (0.14, 0.7, 0.06), (0.36, -0.36, 0.5), "orange_dark", 0.02, rot=(0, 0, PI / 4), parent=root)
+    box("DriveLamp", (0.06, 0.06, 0.04), (0.67, -0.67, 0.61), "charge", 0.0, parent=root)
     kit.finish_model(root)
     kit.export("splitter")
 
@@ -496,6 +557,13 @@ def sorter():
     prism("ArrowF", [(-0.09, -0.09), (0.09, -0.09), (0.0, 0.1)], 0.012, (0, 0.78, 0.43), (1, 0, 0), (0, 1, 0), "charge", parent=root)
     for name, loc, rot in (("ArrowL", (-0.78, 0, 0.43), PI / 2), ("ArrowR", (0.78, 0, 0.43), -PI / 2)):
         prism(name, [(-0.09, -0.09), (0.09, -0.09), (0.0, 0.1)], 0.012, loc, (math.cos(rot), math.sin(rot), 0), (-math.sin(rot), math.cos(rot), 0), "orange", parent=root)
+
+    # A scanner head under the arch spins while it reads an item.
+    scan = turner("SpinScanner", (0, ay, 1.24), "Z", root)
+    cyl("ScanDisc", 0.2, 0.06, (0, 0, 0), "steel", rot=(PI / 2, 0, 0), verts=10, bevel=0.01, parent=scan)
+    for sx in (-1, 1):
+        box(f"ScanEye{sx}", (0.08, 0.05, 0.08), (sx * 0.13, -0.04, 0), "lamp", 0.0, parent=scan)
+    box("ScanBar", (0.36, 0.03, 0.05), (0, -0.03, 0), "orange", 0.0, parent=scan)
     kit.finish_model(root)
     kit.export("sorter")
 
@@ -530,12 +598,15 @@ def launch_pad():
         box(f"Arm{z}", (1.0, 0.16, 0.16), (tx - 0.5, ty + 0.5, z), "orange", 0.03, rot=(0, 0, -PI / 4), parent=root)
         box(f"Clamp{z}", (0.12, 0.22, 0.26), (tx - 0.86, ty + 0.86, z), "dark", 0.02, rot=(0, 0, -PI / 4), parent=root)
     box("TowerTop", (0.5, 0.5, 0.12), (tx, ty, 5.32), "orange", 0.02, parent=root)
-    cyl("Beacon", 0.1, 0.18, (tx, ty, 5.47), "warn", verts=6, bevel=0.0, parent=root)
+    _beacon("TurnSlowBeacon", (tx, ty, 5.46), root, 0.12)
     # Fuel and charge port on the opposite corner.
     box("Port", (0.7, 0.5, 0.6), (-1.5, 1.55, 0.62), "orange", 0.05, parent=root)
     box("PortLamp", (0.3, 0.04, 0.08), (-1.5, 1.81, 0.75), "lamp", 0.0, parent=root)
     cyl("Tank", 0.24, 0.7, (-1.5, 1.2, 0.62), "white", rot=(0, PI / 2, 0), verts=10, bevel=0.03, parent=root)
     pipe("FuelLine", [(-1.15, 1.2, 0.62), (-0.9, 0.9, 0.4), (-0.6, 0.6, 0.4)], 0.04, "rubber", parent=root)
+
+    cyl("DishPost", 0.05, 0.4, (-1.5, 1.55, 1.1), "steel", verts=8, bevel=0.0, parent=root)
+    _dish("TurnSlowDish", (-1.5, 1.55, 1.3), root, 0.34)
     kit.finish_model(root)
     kit.export("launch_pad")
 
@@ -559,6 +630,22 @@ def rocket():
     for i in range(4):
         a = i * PI / 2 + PI / 4
         prism(f"Fin{i}", [(0.0, 0.0), (0.55, -0.1), (0.55, 0.5), (0.0, 1.3)], 0.08, (math.cos(a) * 0.5, math.sin(a) * 0.5, 0.25), (math.cos(a), math.sin(a), 0), (0, 0, 1), "green", bevel=0.02, parent=root)
+
+    # Rivet rings, RCS pods, an umbilical socket, a raceway and engine plumbing.
+    for z in (0.75, 1.7, 2.65, 3.4):
+        def rivet(i, a, z=z):
+            cyl(f"Rivet{z}{i}", 0.018, 0.02, (math.cos(a) * 0.555, math.sin(a) * 0.555, z), "steel_light", rot=(0, PI / 2, a), verts=6, bevel=0.0, parent=root)
+        radial(16, rivet)
+    for i in range(4):
+        a = i * PI / 2
+        box(f"Rcs{i}", (0.14, 0.2, 0.16), (math.cos(a) * 0.6, math.sin(a) * 0.6, 3.2), "dark", 0.02, rot=(0, 0, a + PI / 2), parent=root)
+        cyl(f"RcsJet{i}", 0.03, 0.06, (math.cos(a) * 0.69, math.sin(a) * 0.69, 3.2), "steel_light", rot=(0, PI / 2, a), verts=6, bevel=0.0, parent=root)
+        b = a + PI / 4
+        pipe(f"FeedLine{i}", [(math.cos(b) * 0.5, math.sin(b) * 0.5, 0.75), (math.cos(b) * 0.44, math.sin(b) * 0.44, 0.5), (math.cos(b) * 0.3, math.sin(b) * 0.3, 0.42)], 0.025, "steel", parent=root)
+    box("Raceway", (0.1, 0.06, 2.2), (-0.4, -0.4, 2.0), "steel", 0.015, rot=(0, 0, PI / 4), parent=root)
+    box("Umbilical", (0.2, 0.08, 0.26), (0.4, -0.4, 1.3), "dark", 0.02, rot=(0, 0, -PI / 4), parent=root)
+    box("UmbilicalLamp", (0.08, 0.03, 0.06), (0.44, -0.44, 1.36), "charge", 0.0, rot=(0, 0, -PI / 4), parent=root)
+    tube("EngineRing", 0.47, 0.04, 0.06, (0, 0, 0.1), "steel", verts=10, parent=root)
     kit.finish_model(root)
     kit.export("rocket")
 
@@ -592,6 +679,15 @@ def solar_array():
             box(f"Cell{i}{j}", (0.43, 0.38, 0.03), at(-0.69 + i * 0.46, -0.42 + j * 0.42, 0.045), "panel", 0.0, rot=(tilt, 0, 0), parent=root)
     box("Junction", (0.24, 0.1, 0.14), at(0.75, -0.62, 0.06), "orange", 0.01, rot=(tilt, 0, 0), parent=root)
     pipe("Cable", [(0.1, 0, 1.5), (0.12, 0.05, 0.4), (0.3, 0.3, 0.22)], 0.025, "rubber", parent=root)
+
+    # Weather mast with a spinning anemometer: the array stows in storms.
+    cyl("WindPost", 0.025, 0.7, (0.34, -0.34, 0.55), "steel", verts=6, bevel=0.0, parent=root)
+    wind = turner("TurnWind", (0.34, -0.34, 0.92), "Z", root)
+    cyl("WindHub", 0.04, 0.05, (0, 0, 0), "dark", rot=(PI / 2, 0, 0), verts=6, bevel=0.0, parent=wind)
+    for i in range(3):
+        a = i * math.tau / 3
+        box(f"WindArm{i}", (0.2, 0.015, 0.015), (math.cos(a) * 0.1, 0, math.sin(a) * 0.1), "steel_light", 0.0, rot=(0, -a, 0), parent=wind)
+        box(f"WindCup{i}", (0.07, 0.07, 0.07), (math.cos(a) * 0.21, 0, math.sin(a) * 0.21), "orange", 0.015, rot=(0, -a, 0), parent=wind)
     kit.finish_model(root)
     kit.export("solar_array")
 
@@ -645,6 +741,12 @@ def battery():
         cyl(f"Neg{i}", 0.06, 0.14, (x + 0.1, 0.3, 1.46), "steel_light", verts=6, bevel=0.0, parent=root)
     box("BusBar", (1.5, 0.08, 0.04), (0, 0.3, 1.54), "steel_light", 0.0, parent=root)
     pipe("Lead", [(0.75, 0.3, 1.52), (0.88, 0.3, 1.3), (0.88, 0.3, 0.3), (0.7, 0.4, 0.22)], 0.03, "rubber", parent=root)
+
+    # Cooling fans on both ends of the rack, on one shaft line.
+    fans = turner("TurnFans", (0, 0, 0.8), "X", root)
+    for s in (-1, 1):
+        tube(f"FanCase{s}", 0.3, 0.04, 0.08, (s * 0.83, 0, 0.8), "dark", rot=(0, PI / 2, 0), verts=12, parent=root)
+        fan(f"Cool{s}", 0.25, 5, empty(f"FanMount{s}", (0, s * 0.84, 0), fans))
     kit.finish_model(root)
     kit.export("battery")
 
@@ -741,7 +843,7 @@ def hand_drill():
     box("CuffR", (0.13, 0.1, 0.13), (0.01, -0.5, 0.0), "orange", 0.02, rot=(0.5, 0, -0.1), parent=root)
     box("SleeveR", (0.15, 0.4, 0.15), (0.04, -0.66, -0.12), "steel", 0.04, rot=(0.6, 0, -0.12), parent=root)
     box("BandR", (0.16, 0.05, 0.16), (0.03, -0.55, -0.04), "orange_dark", 0.015, rot=(0.6, 0, -0.12), parent=root)
-    kit.finish_model(top)
+    kit.finish_model(top, tile=0.35)
     kit.export("hand_drill")
 
 
@@ -798,7 +900,8 @@ def supply_pod():
     box("Handle", (0.06, 0.06, 0.3), (0.3, 0.97, 1.4), "yellow", 0.01, parent=root)
     for z in (0.95, 1.8):
         tube(f"Band{z}", 0.93, 0.06, 0.12, (0, 0, z), "orange", verts=10, parent=root)
-    cyl("Beacon", 0.1, 0.22, (0, 0, 3.32), "lamp", verts=6, bevel=0.0, parent=root)
+    cyl("BeaconPost", 0.06, 0.1, (0, 0, 3.24), "steel", verts=6, bevel=0.0, parent=root)
+    _beacon("TurnSlowBeacon", (0, 0, 3.36), root, 0.11)
     kit.finish_model(root)
     kit.export("supply_pod")
 
@@ -815,6 +918,15 @@ def cargo_crate():
     hazard("Label", 0.6, 0.14, (0, 0.501, 0.5), (1, 0, 0), (0, 0, 1), parent=root)
     box("Tag", (0.3, 0.02, 0.12), (0, -0.505, 0.5), "white", 0.0, parent=root)
     box("Lamp", (0.08, 0.08, 0.04), (0.3, 0.3, 0.9), "charge", 0.0, parent=root)
+
+    for s in (-1, 1):
+        pipe(f"Handle{s}", [(s * 0.505, -0.18, 0.55), (s * 0.57, -0.18, 0.55), (s * 0.57, 0.18, 0.55), (s * 0.505, 0.18, 0.55)], 0.018, "steel_light", parent=root)
+        box(f"Latch{s}", (0.1, 0.03, 0.16), (s * 0.25, 0.515, 0.8), "steel", 0.01, parent=root)
+        box(f"Skid{s}", (0.14, 1.0, 0.06), (s * 0.34, 0, -0.0), "dark", 0.01, parent=root)
+        for z in (0.3, 0.6):
+            box(f"Rib{s}{z}", (0.02, 0.9, 0.05), (s * 0.505, 0, z), "green_dark", 0.0, parent=root)
+    box("LidSeam", (1.02, 1.02, 0.015), (0, 0, 0.74), "dark", 0.0, parent=root)
+    bolts("LidBolt", [(x, y, 0.905) for x in (-0.4, 0.4) for y in (-0.4, 0.4)], 0.03, 0.02, axis="Z", parent=root)
     kit.finish_model(root)
     kit.export("cargo_crate")
 
@@ -827,6 +939,13 @@ def fuel_barrel():
     cyl("Lid", 0.3, 0.02, (0, 0, 0.93), "steel", verts=10, bevel=0.0, parent=root)
     cyl("Bung", 0.05, 0.04, (0.15, 0.0, 0.95), "dark", verts=6, bevel=0.0, parent=root)
     hazard("Band", 0.22, 0.12, (0, 0.31, 0.46), (1, 0, 0), (0, 0, 1), parent=root, stripe=0.1)
+
+    for z in (0.34, 0.58):
+        tube(f"Rib{z}", 0.328, 0.012, 0.03, (0, 0, z), "orange_dark", verts=10, parent=root)
+    cyl("Vent", 0.025, 0.05, (-0.14, 0.08, 0.955), "steel_light", verts=6, bevel=0.0, parent=root)
+    pipe("Spigot", [(0.0, -0.3, 0.14), (0.0, -0.4, 0.14), (0.0, -0.4, 0.06)], 0.025, "steel", parent=root)
+    box("Tap", (0.1, 0.02, 0.03), (0.0, -0.4, 0.17), "warn", 0.0, parent=root)
+    box("Label", (0.2, 0.012, 0.14), (0.0, -0.316, 0.62), "white", 0.0, parent=root)
     kit.finish_model(root)
     kit.export("fuel_barrel")
 
@@ -844,6 +963,16 @@ def light_mast():
     for x in (-0.3, 0.3):
         box(f"Head{x}", (0.26, 0.16, 0.2), (x, 0.06, 3.05), "dark", 0.02, rot=(-0.3, 0, 0), parent=root)
         box(f"Lens{x}", (0.2, 0.02, 0.14), (x, 0.15, 3.03), "lamp", 0.0, rot=(-0.3, 0, 0), parent=root)
+
+    slats("GenVent", (0.26, 0.03, 0.16), (0, 0.155, 0.8), 4, parent=root)
+    box("GenLamp", (0.05, 0.02, 0.04), (0.14, -0.155, 0.86), "charge", 0.0, parent=root)
+    cyl("Reel", 0.1, 0.08, (-0.25, 0, 0.8), "dark", rot=(0, PI / 2, 0), verts=10, bevel=0.01, parent=root)
+    pipe("Flex", [(0.0, -0.06, 0.95), (0.06, -0.08, 1.6), (0.0, -0.06, 2.4), (0.05, -0.04, 3.0)], 0.014, "rubber", parent=root)
+    for z in (1.5, 2.4):
+        tube(f"Clamp{z}", 0.065, 0.02, 0.05, (0, 0, z), "orange", verts=8, parent=root)
+    for x in (-0.3, 0.3):
+        for i in range(3):
+            box(f"Fin{x}{i}", (0.24, 0.1, 0.012), (x, -0.03, 2.98 + i * 0.05), "steel", 0.0, rot=(-0.3, 0, 0), parent=root)
     kit.finish_model(root)
     kit.export("light_mast")
 

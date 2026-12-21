@@ -18,6 +18,7 @@ import math
 import os
 
 import bpy
+import textures
 from mathutils import Matrix, Vector
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "models"))
@@ -54,13 +55,22 @@ _materials = {}
 WEATHER_LIFT = 1.1
 
 
+TEXTURED = {
+    "green": "paint", "green_dark": "paint", "orange": "paint", "orange_dark": "paint",
+    "yellow": "paint", "white": "paint", "dark": "paint",
+    "steel": "steel", "steel_light": "steel", "rubber": "rubber",
+    "dark_rock": "rock", "brick": "rock", "glove": "fabric",
+}
+
+
 def mat(name):
     m = _materials.get(name)
     if m is not None and m.name in bpy.data.materials:
         return m
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    nt = m.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
     if name in EMISSIVE:
         color, strength = EMISSIVE[name]
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
@@ -75,6 +85,43 @@ def mat(name):
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
         bsdf.inputs["Roughness"].default_value = rough
         bsdf.inputs["Metallic"].default_value = metal
+        kind = TEXTURED.get(name)
+        if kind:
+            if kind == "paint":
+                albedo, orm, normal = textures.paint_images(name, color)
+                tint = None
+            else:
+                albedo, orm, normal = textures.neutral_images(kind)
+                mean = textures.NEUTRAL_MEAN[kind]
+                tint = tuple(min(c / mean, 1.0) for c in color)
+
+            def tex(img, x, y):
+                node = nt.nodes.new("ShaderNodeTexImage")
+                node.image = img
+                node.location = (x, y)
+                return node
+
+            ta = tex(albedo, -700, 300)
+            if tint is None:
+                nt.links.new(ta.outputs["Color"], bsdf.inputs["Base Color"])
+            else:
+                mix = nt.nodes.new("ShaderNodeMix")
+                mix.data_type = "RGBA"
+                mix.blend_type = "MULTIPLY"
+                mix.inputs[0].default_value = 1.0
+                nt.links.new(ta.outputs["Color"], mix.inputs[6])
+                mix.inputs[7].default_value = (*tint, 1.0)
+                nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+            to = tex(orm, -700, 0)
+            sep = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(to.outputs["Color"], sep.inputs[0])
+            nt.links.new(sep.outputs[1], bsdf.inputs["Roughness"])
+            nt.links.new(sep.outputs[2], bsdf.inputs["Metallic"])
+            tn = tex(normal, -700, -300)
+            nm = nt.nodes.new("ShaderNodeNormalMap")
+            nm.inputs["Strength"].default_value = 1.0
+            nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+            nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     _materials[name] = m
     return m
 
@@ -239,6 +286,23 @@ def pipe(name, points, radius, material="steel", verts=8, parent=None):
     return _finish(obj, material, 0.0, parent)
 
 
+def turner(name, loc, axis="Y", parent=None):
+    """An empty for a moving part whose local +Y lies along `axis`. Name it
+    "Spin..." (turns while the machine works), "Turn..." (always whirrs) or
+    "TurnSlow..." (always drifts round). Build its children around local Y."""
+    rot = {"Y": (0, 0, 0), "X": (0, 0, -math.pi / 2), "Z": (math.pi / 2, 0, 0)}[axis]
+    return empty(name, loc, parent, rot)
+
+
+def fan(name, radius, blades, parent, blade_mat="steel_light", hub_mat="dark", depth=0.04):
+    """Fan blades round local Y, for a turner()."""
+    cyl(f"{name}Hub", radius * 0.25, depth * 1.6, (0, 0, 0), hub_mat, rot=(math.pi / 2, 0, 0), verts=8, bevel=0.0, parent=parent)
+    for i in range(blades):
+        a = i * math.tau / blades
+        box(f"{name}Blade{i}", (radius * 0.75, depth * 0.35, radius * 0.34),
+            (math.cos(a) * radius * 0.6, 0, math.sin(a) * radius * 0.6), blade_mat, 0.0, rot=(0, -a, 0), parent=parent).rotation_euler.rotate_axis("X", 0.5)
+
+
 def radial(count, fn, phase=0.0):
     for i in range(count):
         fn(i, phase + i * math.tau / count)
@@ -299,7 +363,7 @@ def _owner(obj, root):
     """The node a mesh is merged into: the nearest Spin empty, or the root."""
     p = obj.parent
     while p is not None and p is not root:
-        if p.type == "EMPTY" and p.name.startswith("Spin"):
+        if p.type == "EMPTY" and p.name.startswith(("Spin", "Turn")):
             return p
         p = p.parent
     return root
@@ -313,7 +377,7 @@ def _select_only(objs, active):
     bpy.context.view_layer.objects.active = active
 
 
-def finish_model(root, keep_separate=("Crystal",)):
+def finish_model(root, keep_separate=("Crystal",), tile=1.0):
     """Bake modifiers, then join static parts into one mesh per owner."""
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
@@ -344,7 +408,7 @@ def finish_model(root, keep_separate=("Crystal",)):
             _select_only(objs, active)
             bpy.ops.object.join()
         joined = bpy.context.view_layer.objects.active if len(objs) > 1 else active
-        base = owner.name.removeprefix("SpinUp").removeprefix("Spin")
+        base = owner.name.removeprefix("SpinUp").removeprefix("Spin").removeprefix("TurnSlow").removeprefix("Turn")
         joined.name = (tag + "s") if tag else (base + "Mesh" if owner is not root else "Hull")
         joined.data.name = joined.name
         mw = joined.matrix_world.copy()
@@ -355,8 +419,35 @@ def finish_model(root, keep_separate=("Crystal",)):
         _select_only([joined], joined)
         for poly in joined.data.polygons:
             poly.use_smooth = False
+        box_uv(joined, tile)
         weather(joined)
     bpy.context.view_layer.update()
+
+
+def box_uv(obj, tile):
+    """Box-project UVs from world space: one texture tile covers `tile` metres.
+    Each face is mapped along its dominant axis, so textures keep a constant
+    scale over every part of a model."""
+    me = obj.data
+    mw = obj.matrix_world
+    rot = mw.to_3x3()
+    uv = me.uv_layers.active or me.uv_layers.new(name="UVMap")
+    for extra in [l for l in me.uv_layers if l != uv]:
+        me.uv_layers.remove(extra)
+    uv = me.uv_layers[0]
+    world = [mw @ v.co for v in me.vertices]
+    for poly in me.polygons:
+        n = rot @ poly.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for li in poly.loop_indices:
+            p = world[me.loops[li].vertex_index]
+            if az >= ax and az >= ay:
+                c = (p.x, p.y)
+            elif ax >= ay:
+                c = (p.y, p.z)
+            else:
+                c = (p.x, p.z)
+            uv.data[li].uv = (c[0] / tile + 0.37, c[1] / tile + 0.21)
 
 
 def _hash01(x, y, z):
@@ -409,7 +500,7 @@ def export(name):
     path = os.path.join(OUT, name + ".glb")
     for o in bpy.context.view_layer.objects:
         o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_vertex_color="ACTIVE")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_vertex_color="ACTIVE", export_image_format="WEBP", export_image_quality=85)
     tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)
     meshes = sum(1 for o in bpy.data.objects if o.type == "MESH")
     print(f"exported {path}  meshes={meshes} tris={tris}")
