@@ -31,7 +31,9 @@ static func _meshes() -> void:
 	dust.size = Vector2(0.9, 0.9)
 	var dm := StandardMaterial3D.new()
 	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	dm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	dm.roughness = 1.0
 	dm.vertex_color_use_as_albedo = true
 	dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	dm.albedo_texture = _puff_texture()

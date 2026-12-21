@@ -132,7 +132,10 @@ func _make_fire() -> void:
 		q.size = Vector2(0.7, 0.7)
 		var dm := StandardMaterial3D.new()
 		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		# Lit like everything else, so smoke goes dark at night instead of glowing.
+		dm.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		dm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		dm.roughness = 1.0
 		dm.vertex_color_use_as_albedo = true
 		dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		dm.albedo_texture = Effects._puff_texture()
@@ -160,7 +163,7 @@ func _make_fire() -> void:
 	_smoke.scale_amount_curve = grow
 	var ramp := Gradient.new()
 	# Cinderite burns with a sour green tinge at the stack; lumen cells burn clean violet.
-	ramp.set_color(0, Color(0.5, 0.3, 0.75, 0.5) if lumen else Color(0.5, 0.62, 0.2, 0.75))
+	ramp.set_color(0, Color(0.5, 0.3, 0.75, 0.5) if lumen else Color(0.42, 0.46, 0.3, 0.75))
 	ramp.add_point(0.25, Color(0.2, 0.2, 0.22, 0.4) if lumen else Color(0.16, 0.15, 0.14, 0.7))
 	ramp.set_color(ramp.get_point_count() - 1, Color(0.2, 0.19, 0.18, 0.0))
 	_smoke.color_ramp = ramp
@@ -176,7 +179,7 @@ func _make_fire() -> void:
 	add_child(_smoke)
 	_fire_light = OmniLight3D.new()
 	_fire_light.light_color = Color(0.7, 0.45, 1.0) if lumen else Color(1.0, 0.55, 0.2)
-	_fire_light.omni_range = 5.0
+	_fire_light.omni_range = 6.5
 	_fire_light.light_energy = 0.0
 	_fire_light.position = Vector3(0, 0.9, -1.0)
 	add_child(_fire_light)
