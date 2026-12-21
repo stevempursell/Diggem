@@ -203,6 +203,12 @@ func _start(mode: String) -> void:
 	crystals.target = player
 	add_child(crystals)
 
+	var dust := Dust.new()
+	dust.target = player
+	dust.hazards = hazards
+	dust.sky = sky
+	add_child(dust)
+
 	quakes = Quakes.new()
 	quakes.player = player
 	quakes.factory = factory

@@ -140,11 +140,12 @@ func _make_fire() -> void:
 	var lumen := machine is LumenGenerator and not machine is BurnerGenerator
 	_smoke = CPUParticles3D.new()
 	_smoke.mesh = _smoke_mesh
-	_smoke.amount = 14
+	_smoke.amount = 30
 	_smoke.lifetime = 3.2
 	_smoke.local_coords = false
 	_smoke.direction = Vector3(0.25, 1, 0.1)
-	_smoke.spread = 12.0
+	_smoke.spread = 22.0
+	_smoke.randomness = 0.6
 	_smoke.initial_velocity_min = 0.9
 	_smoke.initial_velocity_max = 1.5
 	_smoke.gravity = Vector3(0.35, 0.25, 0)
@@ -182,6 +183,29 @@ func _make_fire() -> void:
 	_no_fuel.position = Vector3(0, machine.def.collision_height + 1.1, 0)
 	_no_fuel.visible = false
 	add_child(_no_fuel)
+	_collect_glow(self)
+
+
+## The model's glowing parts (grill, vents), so they can go dark when the fire is out.
+var _glow: Array = []  # [MeshInstance3D, surface, StandardMaterial3D, full energy]
+var _glow_level := 0.0
+
+
+func _collect_glow(n: Node) -> void:
+	if n is MeshInstance3D and n.mesh:
+		for i in n.mesh.get_surface_count():
+			var m := n.mesh.surface_get_material(i) as BaseMaterial3D
+			if m and m.emission_enabled:
+				var own := m.duplicate() as BaseMaterial3D
+				if machine is BurnerGenerator:
+					# The borrowed lumen model glows violet; cinderite burns orange.
+					own.emission = Color(1.0, 0.5, 0.15)
+					own.albedo_color = Color(1.0, 0.6, 0.3)
+					own.albedo_texture = null
+					own.emission_texture = null
+				_glow.append([n, i, own, own.emission_energy_multiplier])
+	for c in n.get_children():
+		_collect_glow(c)
 
 
 func _update_fire(delta: float) -> void:
@@ -189,6 +213,13 @@ func _update_fire(delta: float) -> void:
 	_smoke.emitting = lit
 	var want := (1.6 + 0.7 * sin(Time.get_ticks_msec() * 0.021) * sin(Time.get_ticks_msec() * 0.0077)) if lit else 0.0
 	_fire_light.light_energy = move_toward(_fire_light.light_energy, want, delta * 6.0)
+	_glow_level = move_toward(_glow_level, 1.0 if lit else 0.04, delta * 2.5)
+	if _build_t < 0.0:
+		for g in _glow:
+			var mi: MeshInstance3D = g[0]
+			if mi.get_surface_override_material(g[1]) != g[2]:
+				mi.set_surface_override_material(g[1], g[2])
+			(g[2] as BaseMaterial3D).emission_energy_multiplier = g[3] * _glow_level
 	var starved := false
 	if machine is Smelter:
 		var sm := machine as Smelter

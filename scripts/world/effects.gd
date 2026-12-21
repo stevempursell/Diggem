@@ -123,6 +123,20 @@ static func grind(parent: Node, pos: Vector3, normal: Vector3, chip_color := Col
 	g.angular_velocity_min = -400.0
 	g.angular_velocity_max = 400.0
 	g.gravity = Vector3(0, -14, 0)
+	# ...a puff of rock dust that hangs and drifts off on the wind...
+	var d := _make(parent, pos + normal * 0.25, normal, _dust_mesh, 3, 1.6)
+	d.color = chip_color.lerp(Color(0.5, 0.44, 0.38), 0.7)
+	d.color_ramp = _dust_ramp
+	d.scale_amount_curve = _dust_curve
+	d.scale_amount_min = 0.5
+	d.scale_amount_max = 1.1
+	d.initial_velocity_min = 0.5
+	d.initial_velocity_max = 1.4
+	d.damping_min = 1.0
+	d.damping_max = 2.0
+	d.gravity = Vector3(0.8, 0.5, 0.25)
+	d.spread = 60.0
+	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# ...and a brief warm flash on the face.
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.62, 0.3)
