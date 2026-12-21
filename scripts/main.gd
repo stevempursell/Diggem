@@ -28,6 +28,7 @@ extends Node3D
 ##   --eject=ore|pod    drop ejecta 30 m in front of the camera, landing in 3 s
 ##   --quake            set off a tidal quake as soon as the world is ready
 ##   --wreck            place the last crew's wrecked cargo pod, as a new game does
+##   --tier=N           start at containment tier N, with its field request already open
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
 ##   --uitest           headless: title, new game, pause, quit to title, continue
@@ -255,6 +256,7 @@ func _make_lander() -> void:
 	add_child(lander)
 	var body := StaticBody3D.new()
 	body.collision_layer = Factory.MACHINE_LAYER
+	body.set_meta("lander", true)
 	var shape := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = 1.6
@@ -317,6 +319,12 @@ func _on_world_ready() -> void:
 			factory.place(m, spots[i], 2, 0.0)
 			i += 1
 	player.frozen = false
+	if _args.has("tier"):
+		GameState.tier = int(_args.tier)
+		GameState.max_suit_power = GameState.base_suit_power()
+		var open := GameState.current_request()
+		GameState._request_announced = open.id if open else &""
+		GameState.add_item(&"cinderite_ore", 34)
 	if _args.has("eject"):
 		var d := ejecta.launch(22.0, 3.0, _args.eject)
 		if not d.is_empty():
@@ -791,6 +799,24 @@ func _autotest() -> void:
 	if dug_ej != ore.total or ejecta.drops.has(ore) or ejecta.drops.has(pod) or not ore.has("node"):
 		print("FAIL: ejecta")
 		ok = false
+	# 9b. A field request takes its items from the pack and pays its reward.
+	var freq := GameState.current_request()
+	if GameState.tier >= 1 and freq:
+		var pack_before := GameState.pack_capacity()
+		var suit_before := GameState.max_suit_power
+		var drill_before := GameState.drill_multiplier()
+		var short := GameState.hand_in_request()
+		for id in freq.items:
+			GameState.add_item(id, int(freq.items[id]))
+		var said := GameState.hand_in_request()
+		var paid := GameState.pack_capacity() > pack_before or GameState.max_suit_power > suit_before or GameState.drill_multiplier() > drill_before
+		print("request %s: %s / %s" % [freq.id, short, said])
+		if not short.begins_with("Request needs") or not GameState.requests_done.has(freq.id) or not paid:
+			print("FAIL: field request")
+			ok = false
+	else:
+		print("FAIL: no field request open at tier ", GameState.tier)
+		ok = false
 	# 9a. The wrecked pod pays out fuel and pack space, once.
 	var wreck := ejecta.place_wreck()
 	var fuel_before := GameState.count(&"cinderite_ore")
@@ -885,6 +911,8 @@ func _savetest() -> void:
 		var drop := ejecta.launch(300.0, 999.0, "ore")
 		drop.units = 77
 		GameState.strain = 42.0
+		GameState.requests_done.append(&"boiler_fuel")
+		GameState.drill_bonus = 0.25
 		player.global_position = Vector3(4, 0.5, 9)
 		print("savetest wrote: inventory %s, machines %d, hole %.2f" % [GameState.inventory, factory.machines.size(),
 			factory.voxel_tool.get_voxel_f(SAVETEST_HOLE)])
@@ -909,6 +937,8 @@ func _savetest() -> void:
 		print("FAIL: ejecta not restored: ", ejecta.drops); ok = false
 	if GameState.count(&"rock") != 40 or absf(clock.t - 0.55) > 0.01 or absf(GameState.strain - 42.0) > 0.5:
 		print("FAIL: game state not restored"); ok = false
+	if not GameState.requests_done.has(&"boiler_fuel") or absf(GameState.drill_multiplier() - 1.25) > 0.001:
+		print("FAIL: field requests not restored"); ok = false
 	print("SAVETEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)
 

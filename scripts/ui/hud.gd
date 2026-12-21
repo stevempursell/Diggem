@@ -39,6 +39,7 @@ var _grid_bar: ProgressBar
 var _clock_label: Label
 var _goal: Label
 var _goal_panel: PanelContainer
+var _request: RichTextLabel
 var _saved: Label
 var _strain_label: Label
 var _strain_bar: ProgressBar
@@ -71,6 +72,9 @@ func _ready() -> void:
 	_goal = _label(gv, "", 14)
 	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_goal.custom_minimum_size.x = 270
+	_request = _rich(v, 13)
+	_request.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_request.custom_minimum_size.x = 290
 
 	# Top right: terrain consumed, suit power, storm.
 	var tr := _panel(root, Control.PRESET_TOP_RIGHT, Vector2(-20, 20), Vector2(280, 0))
@@ -146,15 +150,26 @@ func _ready() -> void:
 	_tally_box.add_theme_constant_override("separation", 0)
 	root.add_child(_tally_box)
 	GameState.picked_up.connect(_on_picked_up)
-	_aim = _label(root, "", 15)
-	_aim.set_anchors_preset(Control.PRESET_CENTER)
+	# Centred just under the crosshair: a full-screen centre box pushed down a little.
+	var aim_box := CenterContainer.new()
+	aim_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(aim_box)
+	aim_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	aim_box.offset_top = 90
+	_aim = _label(aim_box, "", 15)
 	_aim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_aim.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_aim.position += Vector2(-250, 26)
-	_aim.custom_minimum_size = Vector2(500, 0)
 	_aim.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_aim.add_theme_constant_override("shadow_offset_x", 1)
 	_aim.add_theme_constant_override("shadow_offset_y", 1)
+	# A dark plate behind it, so it reads over a white hull or a bright sky.
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.03, 0.04, 0.05, 0.6)
+	plate.set_corner_radius_all(2)
+	plate.content_margin_left = 8
+	plate.content_margin_right = 8
+	plate.content_margin_top = 3
+	plate.content_margin_bottom = 3
+	_aim.add_theme_stylebox_override("normal", plate)
 
 	_messages = VBoxContainer.new()
 	_messages.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -537,6 +552,14 @@ func _process(_delta: float) -> void:
 		_grid_bar.value = factory.power_ratio
 	if objectives:
 		_goal.text = objectives.current()
+	var open_req := GameState.current_request()
+	_request.visible = open_req != null and GameState._request_announced == open_req.id
+	if _request.visible:
+		var parts: Array[String] = []
+		for id in open_req.items:
+			var have := mini(GameState.count(id), int(open_req.items[id]))
+			parts.append("%s  [color=#%s]%d / %d[/color]" % [_item_tag(id), "8fe39a" if have >= int(open_req.items[id]) else "dfe6e6", have, int(open_req.items[id])])
+		_request.text = "[color=#5fd3e6]FIELD REQUEST[/color]  [color=#9aa6a8]%s[/color]\n%s" % [open_req.title.get_slice(" for ", 1) if " for " in open_req.title else "", "\n".join(parts)]
 	_compass.queue_redraw()
 
 	var full := GameState.pack_total() >= GameState.pack_capacity()
@@ -550,6 +573,7 @@ func _process(_delta: float) -> void:
 
 	if player:
 		_aim.text = player.aim_info
+		_aim.visible = player.aim_info != ""
 		_hint.text = player.tool_hint
 		for i in _slots.size():
 			var on := i == int(player.tool)

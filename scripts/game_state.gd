@@ -18,6 +18,60 @@ func pack_capacity() -> int:
 
 ## Extra pack space found in supply pods.
 var pack_bonus := 0
+## Field requests handed in, and what they earned.
+var requests_done: Array[StringName] = []
+var suit_bonus := 0.0
+var drill_bonus := 0.0
+var _request_announced: StringName = &""
+var _request_check := 0.0
+
+
+## The open field request, or null.
+func current_request() -> RequestDef:
+	for r in Db.requests:
+		if not requests_done.has(r.id):
+			return r if r.min_tier <= tier else null
+	return null
+
+
+func drill_multiplier() -> float:
+	return 1.0 + drill_bonus
+
+
+func base_suit_power() -> float:
+	return 100.0 + 20.0 * tier + suit_bonus
+
+
+## Hands in the open request from the pack if it can. Returns what to show.
+func hand_in_request() -> String:
+	var r := current_request()
+	if r == null:
+		return ""
+	var short: Array[String] = []
+	for id in r.items:
+		if count(id) < int(r.items[id]):
+			short.append("%d %s" % [int(r.items[id]) - count(id), Db.item_name(id)])
+	if not short.is_empty():
+		return "Request needs %s more." % ", ".join(short)
+	for id in r.items:
+		remove_item(id, int(r.items[id]))
+	requests_done.append(r.id)
+	var got := ""
+	match r.reward:
+		&"pack":
+			pack_bonus += int(r.amount)
+			got = "+%d pack space" % int(r.amount)
+		&"suit":
+			suit_bonus += r.amount
+			max_suit_power = base_suit_power()
+			suit_power = max_suit_power
+			got = "+%d suit power" % int(r.amount)
+		&"drill":
+			drill_bonus += r.amount
+			got = "drill cuts %d%% faster" % int(round(r.amount * 100.0))
+	stat("requests")
+	radio.emit("Got it, Breaker. That helps more than you know. Upgrade's on its way down: %s." % got)
+	return "Request done: " + got
 ## Machines whose work order has been paid.
 var orders_paid: Array[StringName] = []
 
@@ -90,6 +144,19 @@ func _process(delta: float) -> void:
 		radio.emit("Strain's past seventy-five, Breaker. The hole is pulling hard. We need cargo.")
 	elif strain < 60.0:
 		_strain_warned = false
+	# Control opens the next field request a little after the last one closes
+	# or a tier is reached, so it doesn't talk over the launch.
+	var open := current_request()
+	var open_id: StringName = open.id if open else &""
+	if open_id != _request_announced:
+		_request_check += delta
+		if _request_check > 25.0:
+			_request_check = 0.0
+			_request_announced = open_id
+			if open:
+				radio.emit(open.radio)
+	else:
+		_request_check = 0.0
 
 
 ## Strain as 0..1.
@@ -202,7 +269,7 @@ func rocket_launched() -> void:
 ## Called when a launch completes the contract.
 func complete_tier() -> void:
 	tier += 1
-	max_suit_power = 100.0 + 20.0 * tier
+	max_suit_power = base_suit_power()
 	delivered.clear()
 	tier_changed.emit(tier)
 	delivery_changed.emit()
@@ -238,6 +305,10 @@ func reset() -> void:
 	terrain_consumed = 0.0
 	strain = 20.0
 	pack_bonus = 0
+	requests_done.clear()
+	suit_bonus = 0.0
+	drill_bonus = 0.0
+	_request_announced = &""
 	orders_paid.clear()
 	black_hole_size = 1.0
 	play_time = 0.0
@@ -257,6 +328,9 @@ func save_state() -> Dictionary:
 		"strain": strain,
 		"pack_bonus": pack_bonus,
 		"orders_paid": Array(orders_paid).map(func(s): return String(s)),
+		"requests_done": Array(requests_done).map(func(s): return String(s)),
+		"suit_bonus": suit_bonus,
+		"drill_bonus": drill_bonus,
 		"play_time": play_time,
 		"stats": stats,
 	}
@@ -268,7 +342,14 @@ func load_state(d: Dictionary) -> void:
 	# Older saves kept rock in the pack.
 	rubble = mini(int(d.get("rubble", 0)) + int(inventory.get(&"rock", 0)), rubble_capacity())
 	inventory.erase(&"rock")
-	max_suit_power = 100.0 + 20.0 * tier
+	requests_done.clear()
+	for s in d.get("requests_done", []):
+		requests_done.append(StringName(s))
+	suit_bonus = float(d.get("suit_bonus", 0.0))
+	drill_bonus = float(d.get("drill_bonus", 0.0))
+	max_suit_power = base_suit_power()
+	var open := current_request()
+	_request_announced = open.id if open else &""
 	delivered = Machine.ids_from_json(d.get("delivered", {}))
 	suit_power = d.get("suit_power", max_suit_power)
 	terrain_consumed = d.get("terrain_consumed", 0.0)

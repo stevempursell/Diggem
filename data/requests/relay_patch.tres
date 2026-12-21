@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RequestDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/request_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"relay_patch"
+order = 2
+min_tier = 1
+radio = "Another favour. The relay between us and the ring keeps dropping out. Forty copper wire would patch it, and I can push a better cell pack to your suit for it."
+title = "Hand in 40 copper wire at the lander for +40 suit power"
+items = { &"copper_wire": 40 }
+reward = &"suit"
+amount = 40.0

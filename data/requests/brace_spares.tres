@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RequestDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/request_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"brace_spares"
+order = 5
+min_tier = 2
+radio = "We're short of braces on the ring. Ten spare, by hand, and the shop will rework your drill again."
+title = "Hand in 10 field braces at the lander for a 25% faster drill"
+items = { &"field_brace": 10 }
+reward = &"drill"
+amount = 0.25

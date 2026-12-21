@@ -85,3 +85,7 @@ Steve, 2026-12-20: no banded or painted ore colours on the rock, and no carved r
 ## Names in dialogue
 
 Steve, 2026-12-21: people rarely use the given names. In radio lines, logs, prompts and objectives, say "the planet", "planetside", "the hole", "the black hole" or just "it". Brink and the Hollow appear only now and then, mostly in formal text such as manifests, or when a character is being pointed about it. Two uses are left in the ejecta logs on purpose.
+
+## Field requests (added 2026-12-21)
+
+From tier 1, Lattice Control opens one field request at a time (`data/requests/*.tres`): hand a small batch of items in at the lander (aim at it, press E) for an upgrade. The six in the alpha are 60 cinderite for +100 pack space, 40 copper wire for +40 suit power, 40 iron rod for a 25% faster drill, then at tier 2 20 lumenite ore for +150 pack and 10 field braces for another 25% on the drill, and at tier 3 6 lumen cells for +60 suit power. They give the player hand work with a payoff while the belts fill the tier 2 delivery, which otherwise is a long wait. The pattern is the side contract from Space Engineers and the shop requests in Hydroneer. Control announces each one 25 seconds after the last closes, so it doesn't talk over a launch.

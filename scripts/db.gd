@@ -11,6 +11,7 @@ var tiers: Array[TierDef] = []
 var hand_tools: Array[HandToolDef] = []
 var assemblies: Array[AssemblyDef] = []
 var fabrications: Array[RecipeDef] = []
+var requests: Array[RequestDef] = []
 
 
 func _init() -> void:
@@ -33,6 +34,9 @@ func _init() -> void:
 	for r in _load_all("res://data/tools"):
 		hand_tools.append(r)
 	hand_tools.sort_custom(func(a, b): return a.unlock_tier < b.unlock_tier)
+	for r in _load_all("res://data/requests"):
+		requests.append(r)
+	requests.sort_custom(func(a, b): return a.order < b.order)
 
 
 func _load_all(dir: String) -> Array:

@@ -374,8 +374,18 @@ func _ejecta_from(hit: Dictionary) -> Variant:
 	return hit.collider.get_meta("ejecta")
 
 
+func _is_lander(hit: Dictionary) -> bool:
+	return not hit.is_empty() and hit.collider != null and hit.collider.has_meta("lander")
+
+
 func _update_aim_info(hit: Dictionary) -> void:
 	aim_info = ""
+	if _is_lander(hit) and camera.global_position.distance_to(hit.position) < INTERACT_RANGE:
+		var req := GameState.current_request()
+		aim_info = "Lander: recharges your suit. [U] pay a work order"
+		if req:
+			aim_info += "\n[E] hand in: " + GameState.cost_text(req.items)
+		return
 	var ej = _ejecta_from(hit)
 	if ej != null and camera.global_position.distance_to(hit.position) < 8.0:
 		if ej.kind == "ore":
@@ -406,7 +416,7 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 		if ej.kind == "ore" and _bite_timer <= 0.0 and camera.global_position.distance_to(hit.position) < t.reach + 1.0:
 			_bite_timer = t.interval
 			# Loose ore cuts at the tool rate, at full yield.
-			var got := ejecta.mine(ej, maxi(1, roundi(t.rate_m3_per_min * Settings.drill_speed() * Digging.ORE_PER_M3 / 60.0 * t.interval)))
+			var got := ejecta.mine(ej, maxi(1, roundi(t.rate_m3_per_min * Settings.drill_speed() * GameState.drill_multiplier() * Digging.ORE_PER_M3 / 60.0 * t.interval)))
 			Sfx.play("bite", -8.0, randf_range(1.1, 1.4))
 			_collect(got)
 			Effects.dig_burst(get_parent(), hit.position, hit.normal, Db.item_color(StringName(ej.item)))
@@ -424,7 +434,7 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	# Carve only while the tool's rate allows it. Each carve is a light pass
 	# that sinks the surface a few centimetres; a faster tool makes deeper
 	# passes, and a slower one skips steps).
-	_dig_budget = minf(_dig_budget + t.rate_m3_per_min * Settings.drill_speed() / 60.0 * ERODE_STEP / slow, 0.5 * maxf(1.0, Settings.drill_speed()))
+	_dig_budget = minf(_dig_budget + t.rate_m3_per_min * Settings.drill_speed() * GameState.drill_multiplier() / 60.0 * ERODE_STEP / slow, 0.5 * maxf(1.0, Settings.drill_speed()))
 	var got := {}
 	Digging.last_volume = 0.0
 	Digging.last_status = Digging.OK
@@ -604,6 +614,11 @@ func _interact() -> void:
 	if ej != null and camera.global_position.distance_to(hit.position) < 8.0:
 		Sfx.play("ui", -8.0, 1.1)
 		GameState.message.emit(ejecta.interact(ej))
+		return
+	if _is_lander(hit) and camera.global_position.distance_to(hit.position) < INTERACT_RANGE:
+		var said := GameState.hand_in_request()
+		Sfx.play("ui", -8.0, 1.1)
+		GameState.message.emit(said if said != "" else "No request open. Control will call when there is one.")
 		return
 	var m := _machine_from(hit)
 	if m and camera.global_position.distance_to(hit.position) < INTERACT_RANGE:

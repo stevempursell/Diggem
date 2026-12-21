@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RequestDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/request_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cell_bank"
+order = 6
+min_tier = 3
+radio = "Last one for a while. Six lumen cells for the night crew, and I'll send you the long-life suit pack."
+title = "Hand in 6 lumen cells at the lander for +60 suit power"
+items = { &"lumen_cell": 6 }
+reward = &"suit"
+amount = 60.0

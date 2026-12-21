@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RequestDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/request_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bit_steel"
+order = 3
+min_tier = 1
+radio = "Your drill's eating bits faster than we can ship them. Send up forty iron rod and the shop will sharpen your cutter. Should bite a quarter faster."
+title = "Hand in 40 iron rod at the lander for a 25% faster drill"
+items = { &"iron_rod": 40 }
+reward = &"drill"
+amount = 0.25

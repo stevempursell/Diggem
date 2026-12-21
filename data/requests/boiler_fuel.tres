@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RequestDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/request_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"boiler_fuel"
+order = 1
+min_tier = 1
+radio = "Breaker, the station boilers up there are running on fumes. Send me sixty cinderite through the lander and I'll have a bigger pack frame dropped in with the next pod."
+title = "Hand in 60 cinderite at the lander for +100 pack space"
+items = { &"cinderite_ore": 60 }
+reward = &"pack"
+amount = 100.0

@@ -41,7 +41,7 @@ var steps: Array[Dictionary] = [
 		"done": func(): return _has(SolarArray)},
 	{"text": "Unlock and build an assembler. It makes field braces from 2 plate and 2 rod.",
 		"done": func(): return _has(Assembler)},
-	{"text": "Deliver 10 field braces to reach tier 2.",
+	{"text": "Deliver field braces to reach tier 2; the panel above shows how many. Control's field requests pay for hand work while the belts run.",
 		"done": func(): return GameState.tier >= 2},
 	{"text": "Build a battery so the site keeps running through the night.",
 		"done": func(): return _has(Battery)},

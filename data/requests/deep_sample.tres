@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RequestDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/request_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"deep_sample"
+order = 4
+min_tier = 2
+radio = "The science crew want lumenite from under twelve metres, raw. Twenty pieces. They'll pay in pack space, and I'd take it."
+title = "Hand in 20 lumenite ore at the lander for +150 pack space"
+items = { &"lumenite_ore": 20 }
+reward = &"pack"
+amount = 150.0
