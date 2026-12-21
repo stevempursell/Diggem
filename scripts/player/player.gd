@@ -625,6 +625,8 @@ func _pay_work_order() -> void:
 
 
 func _interact() -> void:
+	# The drill dips out of the way for a moment, as if the free hand reaches in.
+	_vm_use = 1.0
 	var hit := _aim()
 	var ej = _ejecta_from(hit)
 	if ej != null and camera.global_position.distance_to(hit.position) < 8.0:
@@ -645,6 +647,8 @@ func _interact() -> void:
 
 
 var _vm_spin := 0.0
+## 1 just after pressing E, falling to 0: the drill dips aside.
+var _vm_use := 0.0
 var _vm_lean := 0.0
 var _vm_sway := Vector2.ZERO
 var _vm_last_look := Vector2.ZERO
@@ -667,8 +671,10 @@ func _animate_viewmodel(delta: float) -> void:
 	var turn := Vector2(wrapf(look.x - _vm_last_look.x, -PI, PI), look.y - _vm_last_look.y) / maxf(delta, 0.001)
 	_vm_last_look = look
 	_vm_sway = _vm_sway.lerp(Vector2(clampf(turn.x, -6, 6), clampf(turn.y, -6, 6)) * 0.006, minf(1.0, delta * 8.0))
-	_viewmodel.position = _vm_base + bob + shake + Vector3(_vm_sway.x, -_vm_sway.y, 0.025 * _vm_lean)
-	_viewmodel.rotation_degrees = Vector3(4.0 - 3.0 * _vm_lean + randf_range(-0.6, 0.6) * load, 9.0 + _vm_sway.x * 120.0, randf_range(-0.8, 0.8) * load)
+	_vm_use = move_toward(_vm_use, 0.0, delta * 3.2)
+	var dip := sin(_vm_use * PI)
+	_viewmodel.position = _vm_base + bob + shake + Vector3(_vm_sway.x + 0.05 * dip, -_vm_sway.y - 0.09 * dip, 0.025 * _vm_lean)
+	_viewmodel.rotation_degrees = Vector3(4.0 - 3.0 * _vm_lean - 14.0 * dip + randf_range(-0.6, 0.6) * load, 9.0 + _vm_sway.x * 120.0 - 10.0 * dip, randf_range(-0.8, 0.8) * load + 8.0 * dip)
 	# A faint buzz through the view itself while cutting.
 	camera.h_offset = randf_range(-1, 1) * 0.0025 * load * float(drilling)
 	camera.v_offset = randf_range(-1, 1) * 0.0025 * load * float(drilling)
