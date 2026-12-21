@@ -164,7 +164,13 @@ func _make_fire() -> void:
 	ramp.add_point(0.25, Color(0.2, 0.2, 0.22, 0.4) if lumen else Color(0.16, 0.15, 0.14, 0.7))
 	ramp.set_color(ramp.get_point_count() - 1, Color(0.2, 0.19, 0.18, 0.0))
 	_smoke.color_ramp = ramp
-	_smoke.position = Vector3(0, machine.def.collision_height + 0.7, 0)
+	# Out of the top of each model's stack (Blender x, -y swapped into Godot x, z).
+	if machine is BurnerGenerator:
+		_smoke.position = Vector3(0, 3.1, 0.62)
+	elif machine is Smelter:
+		_smoke.position = Vector3(0.42, 3.2, 0.42)
+	else:
+		_smoke.position = Vector3(0, machine.def.collision_height + 0.2, 0)
 	_smoke.emitting = false
 	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_smoke)
@@ -200,12 +206,6 @@ func _collect_glow(n: Node) -> void:
 			var m := n.mesh.surface_get_material(i) as BaseMaterial3D
 			if m and m.emission_enabled:
 				var own := m.duplicate() as BaseMaterial3D
-				if machine is BurnerGenerator:
-					# The borrowed lumen model glows violet; cinderite burns orange.
-					own.emission = Color(1.0, 0.5, 0.15)
-					own.albedo_color = Color(1.0, 0.6, 0.3)
-					own.albedo_texture = null
-					own.emission_texture = null
 				_glow.append([n, i, own, own.emission_energy_multiplier])
 	for c in n.get_children():
 		_collect_glow(c)
