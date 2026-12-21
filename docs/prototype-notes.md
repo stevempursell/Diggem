@@ -77,3 +77,7 @@ Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 
 - A map. The compass marks the lander, pads, the latest fissure and ejecta.
 - The rest of the design doc: coal, quartz, titanite, osmite and Shearite, glass and circuits, the foundry and steel, the crusher and aggregate, Shearite anomalies, heat below 60 m, grounding masts and bracing piles, and the Keystone.
 - Co-op. The simulation is kept in plain classes apart from the visuals so it can be added later.
+
+## Names in dialogue
+
+Steve, 2026-12-21: people rarely use the given names. In radio lines, logs, prompts and objectives, say "the planet", "planetside", "the hole", "the black hole" or just "it". Brink and the Hollow appear only now and then, mostly in formal text such as manifests, or when a character is being pointed about it. Two uses are left in the ejecta logs on purpose.

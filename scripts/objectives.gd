@@ -45,7 +45,7 @@ var steps: Array[Dictionary] = [
 		"done": func(): return GameState.tier >= 3},
 	{"text": "Assemble relay units from a field brace, 4 wire and a lumen cell, and deliver them for tier 4.",
 		"done": func(): return GameState.tier >= 4},
-	{"text": "Keep launching to hold Strain down. Watch the compass for anything that falls out of the Hollow.",
+	{"text": "Keep launching to hold Strain down. Watch the compass for anything that falls out of the black hole.",
 		"done": func(): return false},
 ]
 

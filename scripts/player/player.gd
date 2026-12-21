@@ -381,7 +381,7 @@ func _update_aim_info(hit: Dictionary) -> void:
 		if ej.kind == "ore":
 			aim_info = "%s ore fall  %d units\n[LMB] dig it out" % [Db.item_name(StringName(ej.item)), ej.units]
 		else:
-			aim_info = "Supply pod from the Hollow\n[E] open"
+			aim_info = "Supply pod from the black hole\n[E] open"
 		return
 	var m := _machine_from(hit)
 	if m and camera.global_position.distance_to(hit.position) < INTERACT_RANGE:

@@ -284,7 +284,7 @@ func _on_world_ready() -> void:
 		# The lander came with one launch pad, set down on the flat landing site.
 		factory.place(Db.machine(&"launch_pad"), PAD_ORIGIN, 0, 0.0)
 		GameState.message.emit("F1 for controls.")
-		GameState.radio.emit("Breaker, this is Lattice Control. Your pod is down on Brink. Dig ore, smelt it, and put plate on that launch pad. The Hollow isn't waiting.")
+		GameState.radio.emit("Breaker, this is Lattice Control. You're planetside. Dig ore, smelt it, and put plate on that launch pad. That thing overhead isn't waiting.")
 	else:
 		_loading = true
 		SaveGame.apply(self, _pending_load)
@@ -346,7 +346,7 @@ func _on_world_ready() -> void:
 
 const TIER_RADIO := {
 	1: "Cargo received. That's one more segment of the Lattice holding. You're launching now, which makes you loud: expect ion storms from here on. Get under rock when they come.",
-	2: "Received. Your crust is starting to flex under the Hollow's pull. Expect quakes. The fissures they open are worth a look.",
+	2: "Received. Your crust is starting to flex under the pull. Expect quakes. The fissures they open are worth a look.",
 	3: "Received. The segment is holding. We're cleared to send you assembler plans. Cores, Breaker. We need cores.",
 }
 

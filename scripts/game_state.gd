@@ -85,7 +85,7 @@ func _process(delta: float) -> void:
 	black_hole_size = 0.7 + strain / 100.0 * 0.8
 	if strain > 75.0 and not _strain_warned:
 		_strain_warned = true
-		radio.emit("Strain's past seventy-five, Breaker. The Hollow is pulling hard. We need cargo.")
+		radio.emit("Strain's past seventy-five, Breaker. The hole is pulling hard. We need cargo.")
 	elif strain < 60.0:
 		_strain_warned = false
 

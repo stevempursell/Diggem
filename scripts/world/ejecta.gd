@@ -22,7 +22,7 @@ var _rng := RandomNumberGenerator.new()
 var _check := 0.0
 
 const LOGS := [
-	"Breaker log, K. Oduya, day 41. Third pod this month came back out of the Hollow. Stamped with a shipment number we haven't sent yet. Control says ignore it. I'm keeping it.",
+	"Breaker log, K. Oduya, day 41. Third pod this month came back out of the hole. Stamped with a shipment number we haven't sent yet. Control says ignore it. I'm keeping it.",
 	"Breaker log, unsigned. The ground hums before a quake. You feel it in your teeth. Get off the slope.",
 	"Breaker log, M. Halloran. Lumenite under twelve metres. Cut slow and watch the walls go violet. Best part of this job.",
 	"Breaker log, K. Oduya, day 77. The Hollow is bigger every time I look up. Control says that's the Strain. I say it's looking back.",
@@ -92,7 +92,7 @@ func launch(dist := -1.0, eta := FALL_SECONDS, kind := "") -> Dictionary:
 	drops.append(d)
 	_make_streak(d)
 	Sfx.play("launch", -10.0, 0.6)
-	GameState.radio.emit("Something just came out of the Hollow, Breaker. Don't ask me how. It's coming down %s of your pod. I've put it on your compass." % _compass(pos - lander_pos))
+	GameState.radio.emit("Something just came back out of the hole, Breaker. Don't ask me how. It's coming down %s of your pod. I've put it on your compass." % _compass(pos - lander_pos))
 	return d
 
 
