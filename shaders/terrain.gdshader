@@ -81,29 +81,8 @@ void fragment() {
 	// Per-facet tint so neighbouring triangles separate a little, like painted low poly.
 	col *= 0.86 + 0.24 * facet;
 
-	for (int i = 0; i < ore_count; i++) {
-		vec4 b = ore_band[i];
-		vec4 s = ore_shape[i];
-		vec4 pa = ore_patch[i];
-		if (p.y < pa.z || p.y > pa.w) continue;
-		float f = s.w;
-		float warp = s.z * 0.5 * (sin(f * p.x + 0.6 * sin(f * 0.7 * p.z + s.y)) + sin(f * 1.3 * p.z + 2.1 + s.y * 0.5));
-		float d = dot(p, b.xyz) + warp;
-		float m = mod(d + s.y, b.w);
-		float patch = sin(p.x * pa.x + s.y) * sin(p.z * pa.x * 0.8 - s.y) + 0.3 * sin(p.y * pa.x * 2.0 + s.y);
-		if (m < s.x && patch > pa.y) {
-			// Ore shows mainly as crystals growing out of the rock (OreCrystals).
-			// The rock around a vein is only darker and faintly stained, with a
-			// few small glints, so it reads as mineralised rock, not paint.
-			vec3 oc = ore_color[i].rgb;
-			float fleck = hash(p * 23.0 + wn * 5.0);
-			col = mix(col * 0.78, oc * 0.5, 0.12);
-			float glint = 0.0;
-			col = mix(col, oc * 1.2, glint * 0.8);
-			EMISSION = oc * glint * (0.3 + ore_color[i].a);
-			break;
-		}
-	}
+	// Ore is not drawn on the rock at all: it shows as crystals (OreCrystals).
+	// The ore uniforms stay so Geology can still hand them over.
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
 }

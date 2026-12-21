@@ -64,23 +64,38 @@ static func _make_generator(seed: int) -> VoxelGeneratorGraph:
 	f.add_connection(y, 0, rough, 1)
 	f.add_connection(z, 0, rough, 2)
 
+	# Crags: metre-scale lumps and hollows, so wild ground is broken, not smooth.
+	var crag := f.create_node(VoxelGraphFunction.NODE_FAST_NOISE_3D, Vector2(200, 450))
+	f.set_node_param(crag, 0, _noise(seed + 21, 9.0, 3, ZN_FastNoiseLite.FRACTAL_FBM))
+	f.add_connection(x, 0, crag, 0)
+	f.add_connection(y, 0, crag, 1)
+	f.add_connection(z, 0, crag, 2)
+
+	# Cuts: winding trenches that drop in steps, like worked-out pits.
+	var cuts := f.create_node(VoxelGraphFunction.NODE_FAST_NOISE_2D, Vector2(200, 600))
+	f.set_node_param(cuts, 0, _noise(seed + 31, 110.0, 2, ZN_FastNoiseLite.FRACTAL_RIDGED))
+	f.add_connection(x, 0, cuts, 0)
+	f.add_connection(z, 0, cuts, 1)
+
 	# k is 0 on the landing site and 1 out in the wilds.
 	var expr := f.create_node(VoxelGraphFunction.NODE_EXPRESSION, Vector2(400, 100))
 	var k := "clamp((sqrt(x*x + z*z) - %.1f) / %.1f, 0.0, 1.0)" % [SPAWN_FLAT_RADIUS, SPAWN_BLEND]
-	var h := "(hills * 26.0 + ridges * 9.0 + 4.0)"
-	var terraced := "lerp(%s, stepify(%s, 5.0), 0.6)" % [h, h]
+	var h := "(hills * 26.0 + ridges * 9.0 + 4.0 - clamp((cuts - 0.45) * 3.5, 0.0, 1.0) * 13.0)"
+	var terraced := "lerp(%s, stepify(%s, 4.0), 0.8)" % [h, h]
 	# A two-step quarry wall just east of the landing site, so the first thing
 	# you see is a tall cut face with ore veins running across it.
 	var span := "clamp((44.0 - abs(z - 4.0)) / 10.0, 0.0, 1.0) * clamp((80.0 - x) / 12.0, 0.0, 1.0)"
 	var wall := "(%.1f * clamp((x - 27.0) / 2.5, 0.0, 1.0) + %.1f * clamp((x - 36.0) / 2.5, 0.0, 1.0) + rough * 1.6 * clamp((x - 26.0) / 4.0, 0.0, 1.0)) * %s" % [WALL_STEP, WALL_STEP, span]
-	f.set_node_param(expr, 0, "y - %s * (%s + rough * 3.5) - %s" % [k, terraced, wall])
-	f.set_expression_node_inputs(expr, PackedStringArray(["x", "y", "z", "hills", "ridges", "rough"]))
+	f.set_node_param(expr, 0, "y - %s * (%s + rough * 3.5) - %s * %s * crag * 2.2 - %s" % [k, terraced, k, k, wall])
+	f.set_expression_node_inputs(expr, PackedStringArray(["x", "y", "z", "hills", "ridges", "rough", "crag", "cuts"]))
 	f.add_connection(x, 0, expr, 0)
 	f.add_connection(y, 0, expr, 1)
 	f.add_connection(z, 0, expr, 2)
 	f.add_connection(hills, 0, expr, 3)
 	f.add_connection(ridges, 0, expr, 4)
 	f.add_connection(rough, 0, expr, 5)
+	f.add_connection(crag, 0, expr, 6)
+	f.add_connection(cuts, 0, expr, 7)
 
 	var out := f.create_node(VoxelGraphFunction.NODE_OUTPUT_SDF, Vector2(600, 100))
 	f.add_connection(expr, 0, out, 0)
