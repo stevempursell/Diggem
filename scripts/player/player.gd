@@ -613,11 +613,31 @@ func _interact() -> void:
 			GameState.message.emit(text)
 
 
+var _vm_spin := 0.0
+var _vm_lean := 0.0
+var _vm_sway := Vector2.ZERO
+var _vm_last_look := Vector2.ZERO
+
+
 func _animate_viewmodel(delta: float) -> void:
 	_vm_kick = move_toward(_vm_kick, 0.0, delta * 4.0)
-	var drilling := _vm_kick > 0.5
+	var drilling := _vm_kick > 0.5 and tool != Tool.BUILD
+	# The bit winds up over a moment and coasts down when you let go.
+	_vm_spin = move_toward(_vm_spin, 34.0 if drilling else 1.5, delta * (70.0 if drilling else 22.0))
 	for s in _vm_spinners:
-		s.rotate_object_local(Vector3.FORWARD, (30.0 if drilling else 2.0) * delta)
-	var shake := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.006 * _vm_kick
+		s.rotate_object_local(Vector3.FORWARD, _vm_spin * delta)
+	var load := clampf(_vm_spin / 34.0, 0.0, 1.0) * (1.0 if drilling else 0.4)
+	# Lean into the cut and chatter with the bit.
+	_vm_lean = lerpf(_vm_lean, 1.0 if drilling else 0.0, minf(1.0, delta * 6.0))
+	var shake := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.007 * load
 	var bob := Vector3(sin(_bob) * 0.012, absf(cos(_bob)) * 0.014, 0)
-	_viewmodel.position = _vm_base + bob + shake + Vector3(0, 0, 0.03 * _vm_kick)
+	# Lag a touch behind the view when turning, so the tool has weight.
+	var look := Vector2(rotation.y, camera.rotation.x)
+	var turn := Vector2(wrapf(look.x - _vm_last_look.x, -PI, PI), look.y - _vm_last_look.y) / maxf(delta, 0.001)
+	_vm_last_look = look
+	_vm_sway = _vm_sway.lerp(Vector2(clampf(turn.x, -6, 6), clampf(turn.y, -6, 6)) * 0.006, minf(1.0, delta * 8.0))
+	_viewmodel.position = _vm_base + bob + shake + Vector3(_vm_sway.x, -_vm_sway.y, 0.025 * _vm_lean)
+	_viewmodel.rotation_degrees = Vector3(4.0 - 3.0 * _vm_lean + randf_range(-0.6, 0.6) * load, 9.0 + _vm_sway.x * 120.0, randf_range(-0.8, 0.8) * load)
+	# A faint buzz through the view itself while cutting.
+	camera.h_offset = randf_range(-1, 1) * 0.0025 * load * float(drilling)
+	camera.v_offset = randf_range(-1, 1) * 0.0025 * load * float(drilling)

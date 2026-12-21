@@ -42,7 +42,7 @@ static func _meshes() -> void:
 	dust.material = dm
 	_dust_mesh = dust
 	_dust_ramp = Gradient.new()
-	_dust_ramp.set_color(0, Color(1, 1, 1, 0.75))
+	_dust_ramp.set_color(0, Color(0.85, 0.82, 0.8, 0.5))
 	_dust_ramp.set_color(1, Color(1, 1, 1, 0.0))
 	_dust_curve = Curve.new()
 	_dust_curve.max_value = 2.0
