@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 	for k in base:
 		sky.calm[k] = base[k]
 	sky.calm["sun_energy"] = 3.0 * smoothstep(-0.05, 0.3, e)
-	sky.calm["fog_density"] = lerpf(0.006, 0.0024, day_amt)
+	sky.calm["fog_density"] = lerpf(0.006, 0.0034, day_amt)
 	sky.env.ambient_light_energy = lerpf(0.5, 0.55, day_amt)
 	_hole_light.light_energy = lerpf(0.55, 0.0, day_amt)
 	sky.sky_mat.set_night(1.0 - day_amt)

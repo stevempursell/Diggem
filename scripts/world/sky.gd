@@ -51,6 +51,12 @@ func _make_environment() -> void:
 	env.fog_light_color = calm.fog
 	env.fog_density = calm.fog_density
 	env.fog_sky_affect = 0.12
+	# Distant rock takes on the sky's colour and a warm glow toward the sun,
+	# and dust pools in the low ground, so the canyon reads in layers.
+	env.fog_aerial_perspective = 0.35
+	env.fog_sun_scatter = 0.18
+	env.fog_height = 6.0
+	env.fog_height_density = 0.012
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
 	env.glow_bloom = 0.05
@@ -102,41 +108,18 @@ func _make_black_hole() -> void:
 	hole_scaled = Node3D.new()
 	hole_root.add_child(hole_scaled)
 
-	var halo := MeshInstance3D.new()
-	var hq := QuadMesh.new()
-	hq.size = Vector2.ONE * HOLE_RADIUS * 7.0
-	halo.mesh = hq
-	var hm := ShaderMaterial.new()
-	hm.shader = load("res://shaders/glow_halo.gdshader")
-	hm.set_shader_parameter("core", 1.0 / 3.5)
-	hm.render_priority = -2
-	halo.material_override = hm
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hole_scaled.add_child(halo)
-
-	var disc := MeshInstance3D.new()
-	var dq := QuadMesh.new()
-	dq.size = Vector2.ONE * HOLE_RADIUS * 6.0
-	disc.mesh = dq
-	var dm := ShaderMaterial.new()
-	dm.shader = load("res://shaders/black_hole_disc.gdshader")
-	dm.set_shader_parameter("inner", 0.19)
-	dm.set_shader_parameter("outer", 0.5)
-	disc.material_override = dm
-	disc.rotation_degrees = Vector3(-74, 0, 12)
-	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hole_scaled.add_child(disc)
-
-	var core := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = HOLE_RADIUS
-	sm.height = HOLE_RADIUS * 2.0
-	sm.radial_segments = 24
-	sm.rings = 12
-	core.mesh = sm
-	core.material_override = _unshaded(Color(0.0, 0.0, 0.0))
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hole_scaled.add_child(core)
+	# One card does the whole hole: shadow, lensed disc, photon ring and glow.
+	# hole_root faces the player, so a plain quad always faces the camera.
+	var card := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * HOLE_RADIUS * 12.0
+	card.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/black_hole.gdshader")
+	m.set_shader_parameter("extent", 6.0)
+	card.material_override = m
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hole_scaled.add_child(card)
 
 	stations_root = Node3D.new()
 	stations_root.rotation_degrees = Vector3(78, 0, 12)
@@ -273,6 +256,7 @@ func _process(_delta: float) -> void:
 	for i in _skyline_mats.size():
 		var haze := lerpf(_skyline_haze[i], 0.92, thick)
 		_skyline_mats[i].albedo_color = (_skyline_rock[i] * light).lerp(env.fog_light_color, haze)
+	if cam:
 		hole_root.global_position = cam.global_position + HOLE_DIR.normalized() * HOLE_DISTANCE
 	hole_root.look_at(hole_root.global_position + HOLE_DIR, Vector3.UP)
 	hole_scaled.scale = Vector3.ONE * GameState.black_hole_size
