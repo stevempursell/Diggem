@@ -13,7 +13,7 @@ static func build(terrain: VoxelTerrain) -> VoxelInstancer:
 	rock_mat.vertex_color_is_srgb = true
 	rock_mat.roughness = 1.0
 
-	var pebbles := _item(_rock_mesh(11, 0.35, 0.3), rock_mat, 0.035, 0.4, 1.3)
+	var pebbles := _item(_rock_mesh(11, 0.35, 0.3), rock_mat, 0.11, 0.3, 1.3)
 	pebbles.generator.max_slope_degrees = 35.0
 	lib.add_item(0, pebbles)
 
@@ -22,6 +22,12 @@ static func build(terrain: VoxelTerrain) -> VoxelInstancer:
 	boulders.generator.max_slope_degrees = 50.0
 	boulders.generator.offset_along_normal = -0.35
 	lib.add_item(1, boulders)
+
+	# Rubble: fist-to-head sized broken rock, the bulk of the debris field.
+	var rubble := _item(_rock_mesh(23, 0.55, 0.38), rock_mat, 0.03, 0.5, 1.5)
+	rubble.generator.max_slope_degrees = 45.0
+	rubble.generator.offset_along_normal = -0.2
+	lib.add_item(2, rubble)
 
 	var inst := VoxelInstancer.new()
 	inst.name = "Scatter"
@@ -74,7 +80,7 @@ static func _rock_mesh(seed_value: int, radius: float, rough: float) -> Mesh:
 		var c := verts[idx[t + 2]]
 		var n := (b - a).cross(c - a).normalized()
 		var top := clampf(n.y * 0.5 + 0.5, 0.0, 1.0)
-		var col := Color(0.38, 0.35, 0.41).lerp(Color(0.55, 0.51, 0.48), top) * rng.randf_range(0.9, 1.08)
+		var col := Color(0.2, 0.19, 0.23).lerp(Color(0.4, 0.35, 0.31), top) * rng.randf_range(0.9, 1.08)
 		col.a = 1.0
 		st.set_color(col)
 		st.set_normal(-n)

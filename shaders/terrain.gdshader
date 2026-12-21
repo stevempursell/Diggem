@@ -6,13 +6,13 @@ shader_type spatial;
 // weathered on open ground, so cliffs and digging reveal veins.
 render_mode diffuse_lambert, specular_disabled;
 
-uniform vec3 rock_top : source_color = vec3(0.53, 0.47, 0.41);
-uniform vec3 rock_dust : source_color = vec3(0.6, 0.5, 0.39);
-uniform vec3 rock_dark : source_color = vec3(0.4, 0.37, 0.35);
-uniform vec3 rock_side : source_color = vec3(0.42, 0.38, 0.43);
-uniform vec3 rock_band : source_color = vec3(0.54, 0.45, 0.41);
+uniform vec3 rock_top : source_color = vec3(0.37, 0.31, 0.27);
+uniform vec3 rock_dust : source_color = vec3(0.46, 0.35, 0.26);
+uniform vec3 rock_dark : source_color = vec3(0.24, 0.22, 0.22);
+uniform vec3 rock_side : source_color = vec3(0.3, 0.27, 0.3);
+uniform vec3 rock_band : source_color = vec3(0.42, 0.33, 0.29);
 uniform vec3 rock_deep : source_color = vec3(0.30, 0.28, 0.36);
-uniform vec3 shadow_tint : source_color = vec3(0.72, 0.68, 0.95);
+uniform vec3 shadow_tint : source_color = vec3(0.55, 0.55, 0.9);
 uniform float strata_spacing = 2.3;
 
 uniform int ore_count = 0;
@@ -79,7 +79,7 @@ void fragment() {
 	float depth = clamp((-p.y - 4.0) / 40.0, 0.0, 1.0);
 	col = mix(col, rock_deep, depth * (1.0 - up * 0.5));
 	// Per-facet tint so neighbouring triangles separate a little, like painted low poly.
-	col *= 0.93 + 0.1 * facet;
+	col *= 0.86 + 0.24 * facet;
 
 	for (int i = 0; i < ore_count; i++) {
 		vec4 b = ore_band[i];
@@ -112,11 +112,11 @@ void fragment() {
 // in shadow, takes a violet tint instead of going grey, as in the concept art.
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float wrap = clamp(ndl * 0.6 + 0.4, 0.0, 1.0);
+	float wrap = clamp(ndl * 0.8 + 0.2, 0.0, 1.0);
 	if (LIGHT_IS_DIRECTIONAL) {
-		float lit = clamp(ndl * 2.0, 0.0, 1.0) * mix(0.35, 1.0, clamp(ATTENUATION, 0.0, 1.0));
+		float lit = clamp(ndl * 2.0, 0.0, 1.0) * mix(0.12, 1.0, clamp(ATTENUATION, 0.0, 1.0));
 		vec3 tint = mix(shadow_tint, vec3(1.0), lit);
-		float strength = mix(wrap * 0.6, wrap, lit);
+		float strength = mix(wrap * 0.4, wrap, lit);
 		DIFFUSE_LIGHT += LIGHT_COLOR * strength * tint / PI;
 	} else {
 		// Lamps and the headlamp: plain wrapped diffuse with their own falloff.

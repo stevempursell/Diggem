@@ -13,7 +13,7 @@ var _check_timer := 0.0
 var steps: Array[Dictionary] = [
 	{"text": "Press Q to scan. Ore hidden in the rock nearby lights up through the ground.",
 		"done": func(): return GameState.stats.get("scans", 0) >= 1 or GameState.stats.get("ore_dug", 0) >= 6},
-	{"text": "Dig into a coloured band with the hand drill. Yellow is ferrite, teal is cuprite.",
+	{"text": "Drill the rock under a cluster of crystals. Yellow is ferrite, teal is cuprite.",
 		"done": func(): return GameState.stats.get("ore_dug", 0) >= 6},
 	{"text": "Build a smelter: press 3, scroll to Smelter, place it on level ground.",
 		"done": func(): return _has(Smelter)},

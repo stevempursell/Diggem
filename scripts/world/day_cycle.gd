@@ -13,8 +13,8 @@ var t := 0.2
 var _hole_light: DirectionalLight3D
 
 const DAY := {
-	"sky_top": Color(0.06, 0.15, 0.18), "sky_horizon": Color(0.52, 0.58, 0.55),
-	"ground_horizon": Color(0.33, 0.3, 0.28), "fog": Color(0.58, 0.57, 0.52),
+	"sky_top": Color(0.03, 0.07, 0.1), "sky_horizon": Color(0.34, 0.41, 0.42),
+	"ground_horizon": Color(0.26, 0.22, 0.2), "fog": Color(0.5, 0.44, 0.38),
 }
 const DUSK := {
 	"sky_top": Color(0.1, 0.12, 0.25), "sky_horizon": Color(0.85, 0.5, 0.35),
@@ -69,12 +69,12 @@ func _process(delta: float) -> void:
 	base = _mix(base, DUSK, dusk_amt * 0.7)
 	for k in base:
 		sky.calm[k] = base[k]
-	sky.calm["sun_energy"] = 2.1 * smoothstep(-0.05, 0.3, e)
+	sky.calm["sun_energy"] = 3.0 * smoothstep(-0.05, 0.3, e)
 	sky.calm["fog_density"] = lerpf(0.006, 0.0024, day_amt)
-	sky.env.ambient_light_energy = lerpf(0.5, 0.8, day_amt)
+	sky.env.ambient_light_energy = lerpf(0.5, 0.55, day_amt)
 	_hole_light.light_energy = lerpf(0.55, 0.0, day_amt)
 	sky.sky_mat.set_night(1.0 - day_amt)
-	sky.calm["sun_color"] = Color(1.0, 0.92, 0.82).lerp(Color(1.0, 0.6, 0.4), dusk_amt * 0.8)
+	sky.calm["sun_color"] = Color(1.0, 0.86, 0.68).lerp(Color(1.0, 0.6, 0.4), dusk_amt * 0.8)
 
 
 func _mix(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
