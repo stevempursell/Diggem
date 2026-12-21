@@ -14,7 +14,7 @@ var _hole_light: DirectionalLight3D
 
 const DAY := {
 	"sky_top": Color(0.03, 0.07, 0.1), "sky_horizon": Color(0.34, 0.41, 0.42),
-	"ground_horizon": Color(0.26, 0.22, 0.2), "fog": Color(0.5, 0.44, 0.38),
+	"ground_horizon": Color(0.26, 0.22, 0.2), "fog": Color(0.44, 0.4, 0.38),
 }
 const DUSK := {
 	"sky_top": Color(0.1, 0.12, 0.25), "sky_horizon": Color(0.85, 0.5, 0.35),

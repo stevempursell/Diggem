@@ -53,6 +53,9 @@ func _ready() -> void:
 			_hum.pitch_scale = 0.55
 		_hum.position.y = 1.0
 
+	if (machine is Smelter and (machine as Smelter).uses_fuel()) or machine is LumenGenerator:
+		_make_fire()
+
 	if machine is Splitter:
 		_held_mesh = MeshInstance3D.new()
 		var hm := PrismMesh.new()
@@ -111,6 +114,91 @@ func _ready() -> void:
 		_flame.local_coords = false
 		_flame.emitting = false
 		_rocket.add_child(_flame)
+
+
+var _smoke: CPUParticles3D
+var _fire_light: OmniLight3D
+var _no_fuel: Label3D
+static var _smoke_mesh: Mesh
+
+
+## Burners show they are lit: smoke from the top, a flickering glow at the
+## mouth, and a marker overhead when they have work but no fuel.
+func _make_fire() -> void:
+	if _smoke_mesh == null:
+		var q := QuadMesh.new()
+		q.size = Vector2(0.7, 0.7)
+		var dm := StandardMaterial3D.new()
+		dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dm.vertex_color_use_as_albedo = true
+		dm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		dm.albedo_texture = Effects._puff_texture()
+		dm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		q.material = dm
+		_smoke_mesh = q
+	var lumen := machine is LumenGenerator and not machine is BurnerGenerator
+	_smoke = CPUParticles3D.new()
+	_smoke.mesh = _smoke_mesh
+	_smoke.amount = 14
+	_smoke.lifetime = 3.2
+	_smoke.local_coords = false
+	_smoke.direction = Vector3(0.25, 1, 0.1)
+	_smoke.spread = 12.0
+	_smoke.initial_velocity_min = 0.9
+	_smoke.initial_velocity_max = 1.5
+	_smoke.gravity = Vector3(0.35, 0.25, 0)
+	_smoke.scale_amount_min = 0.7
+	_smoke.scale_amount_max = 1.3
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 2.2))
+	_smoke.scale_amount_curve = grow
+	var ramp := Gradient.new()
+	# Cinderite burns with a sour green tinge at the stack; lumen cells burn clean violet.
+	ramp.set_color(0, Color(0.5, 0.3, 0.75, 0.5) if lumen else Color(0.5, 0.62, 0.2, 0.75))
+	ramp.add_point(0.25, Color(0.2, 0.2, 0.22, 0.4) if lumen else Color(0.16, 0.15, 0.14, 0.7))
+	ramp.set_color(ramp.get_point_count() - 1, Color(0.2, 0.19, 0.18, 0.0))
+	_smoke.color_ramp = ramp
+	_smoke.position = Vector3(0, machine.def.collision_height + 0.7, 0)
+	_smoke.emitting = false
+	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_smoke)
+	_fire_light = OmniLight3D.new()
+	_fire_light.light_color = Color(0.7, 0.45, 1.0) if lumen else Color(1.0, 0.55, 0.2)
+	_fire_light.omni_range = 5.0
+	_fire_light.light_energy = 0.0
+	_fire_light.position = Vector3(0, 0.9, -1.0)
+	add_child(_fire_light)
+	_no_fuel = Label3D.new()
+	_no_fuel.text = "NO FUEL"
+	_no_fuel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_no_fuel.font_size = 56
+	_no_fuel.outline_size = 14
+	_no_fuel.modulate = Color(1.0, 0.75, 0.2)
+	_no_fuel.outline_modulate = Color(0.1, 0.07, 0.03)
+	_no_fuel.pixel_size = 0.006
+	_no_fuel.no_depth_test = true
+	_no_fuel.position = Vector3(0, machine.def.collision_height + 1.1, 0)
+	_no_fuel.visible = false
+	add_child(_no_fuel)
+
+
+func _update_fire(delta: float) -> void:
+	var lit := machine.spinning
+	_smoke.emitting = lit
+	var want := (1.6 + 0.7 * sin(Time.get_ticks_msec() * 0.021) * sin(Time.get_ticks_msec() * 0.0077)) if lit else 0.0
+	_fire_light.light_energy = move_toward(_fire_light.light_energy, want, delta * 6.0)
+	var starved := false
+	if machine is Smelter:
+		var sm := machine as Smelter
+		starved = sm.fuel < 1.0 and sm.recipe == null and not sm.inputs.is_empty()
+	elif machine is LumenGenerator:
+		var g := machine as LumenGenerator
+		starved = g.fuel <= 0 and g.burn <= 0.0 and machine.factory.power_ratio < 0.99
+	# Pulse, so it catches the eye across the site.
+	_no_fuel.visible = starved and _build_t < 0.0
+	_no_fuel.modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
 
 
 func _find_spinners(n: Node) -> void:
@@ -220,6 +308,8 @@ func _update_build(delta: float) -> void:
 func _process(delta: float) -> void:
 	if _build_t >= 0.0:
 		_update_build(delta)
+	if _smoke:
+		_update_fire(delta)
 	if _hum:
 		if machine.spinning and not _hum.playing:
 			_hum.play(randf() * 0.5)

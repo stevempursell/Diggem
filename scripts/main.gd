@@ -441,6 +441,12 @@ func build_demo() -> void:
 	place.call(&"fabricator", Vector2i(1, 2), 0)
 	for z in [1, 0, -1, -2, -3]:
 		place.call(&"conveyor", Vector2i(1, z), 0)
+	# A fed burner generator, and a smelter with ore but no fuel, to show both states.
+	place.call(&"burner_generator", Vector2i(3, 3), 0)
+	(factory.machine_at(Vector2i(3, 3)) as BurnerGenerator).fuel = 20
+	place.call(&"smelter", Vector2i(3, 1), 0)
+	for i in 6:
+		factory.machine_at(Vector2i(3, 1)).accept(&"ferrite_ore", Vector2i(3, 2))
 	GameState.message.emit("Demo factory built.")
 
 
