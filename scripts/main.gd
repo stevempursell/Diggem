@@ -244,6 +244,11 @@ func _start(mode: String) -> void:
 	if _args.has("nohud"):
 		hud.visible = false
 		player.set_viewmodel_visible(false)
+		# Signs over machines are HUD too, for clean title art.
+		get_tree().node_added.connect(func(n: Node):
+			if n is Label3D:
+				n.set_deferred("visible", false)
+				n.set_deferred("transparency", 1.0))
 	GameState.tier_changed.connect(_on_tier)
 	if not _args.has("autotest"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

@@ -159,10 +159,13 @@ func _panel(title: String) -> VBoxContainer:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var pc := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = BG
-	sb.border_color = EDGE
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
+	# Same instrument-panel look as the HUD: dark glass, a thin accent rule on top.
+	sb.bg_color = Color(0.035, 0.045, 0.055, 0.9)
+	sb.border_color = ACCENT
+	sb.border_width_top = 2
+	sb.set_corner_radius_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
 	sb.set_content_margin_all(26)
 	pc.add_theme_stylebox_override("panel", sb)
 	dim.add_child(pc)
@@ -233,16 +236,20 @@ func _check(grid: GridContainer, text: String, value: bool, cb: Callable) -> voi
 
 func _make_theme() -> Theme:
 	var t := Theme.new()
+	t.default_font = Hud.hud_font()
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.1, 0.13, 0.14, 0.85)
-	normal.border_color = EDGE
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(5)
+	normal.bg_color = Color(0.035, 0.045, 0.055, 0.72)
+	normal.border_color = Color(EDGE, 0.3)
+	normal.border_width_left = 2
+	normal.set_corner_radius_all(2)
 	normal.content_margin_left = 16
 	normal.content_margin_right = 16
+	normal.content_margin_top = 8
+	normal.content_margin_bottom = 8
 	var hover := normal.duplicate()
-	hover.bg_color = Color(0.2, 0.15, 0.1, 0.95)
+	hover.bg_color = Color(0.12, 0.08, 0.04, 0.9)
 	hover.border_color = ACCENT
+	hover.border_width_left = 4
 	var pressed := hover.duplicate()
 	pressed.bg_color = Color(0.35, 0.2, 0.08)
 	t.set_stylebox("normal", "Button", normal)

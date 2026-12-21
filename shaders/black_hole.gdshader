@@ -15,7 +15,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, fog_d
 
 uniform float extent = 6.0;
 // How flat the disc looks: the cosine of how far it is tipped toward us.
-uniform float squash = 0.2;
+uniform float squash = 0.13;
 uniform float roll_deg = 12.0;
 uniform float disc_inner = 1.75;
 uniform float disc_outer = 4.2;

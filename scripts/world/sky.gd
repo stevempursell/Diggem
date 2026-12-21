@@ -52,11 +52,10 @@ func _make_environment() -> void:
 	env.fog_density = calm.fog_density
 	env.fog_sky_affect = 0.12
 	# Distant rock takes on the sky's colour and a warm glow toward the sun,
-	# and dust pools in the low ground, so the canyon reads in layers.
+	# so the canyon reads in layers. (Height fog was tried and dropped: it lit
+	# the far canyon floor brighter than the skyline mesas, which then floated.)
 	env.fog_aerial_perspective = 0.35
 	env.fog_sun_scatter = 0.18
-	env.fog_height = 6.0
-	env.fog_height_density = 0.012
 	env.glow_enabled = true
 	env.glow_intensity = 0.6
 	env.glow_bloom = 0.05
@@ -188,6 +187,7 @@ var skyline: Node3D
 var _skyline_mats: Array[StandardMaterial3D] = []
 var _skyline_rock: Array[Color] = []
 var _skyline_haze: Array[float] = []
+var _skyline_radius: Array[float] = []
 
 
 func _build_skyline() -> void:
@@ -238,6 +238,7 @@ func _skyline_ring(radius: float, segments: int, seed_value: int, color: Color, 
 	_skyline_mats.append(m)
 	_skyline_rock.append(color)
 	_skyline_haze.append(haze)
+	_skyline_radius.append(radius)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 2000.0
 	skyline.add_child(mi)
@@ -251,10 +252,11 @@ func _process(_delta: float) -> void:
 		skyline.global_position = Vector3(cam.global_position.x, 0.0, cam.global_position.z)
 	# Lit like the land, hazed toward the current fog, so it sits behind the terrain at any hour.
 	var light := clampf(sun.light_energy / 1.5, 0.0, 1.0) * 0.7 + 0.3
-	# Thicker fog (night, storms) swallows the far mesas further.
-	var thick := clampf((env.fog_density - 0.0024) / 0.008, 0.0, 1.0)
+	# The mesas are never less hazed than the real canyon in front of them
+	# would be at their distance, or they float dark above a pale fog bank.
 	for i in _skyline_mats.size():
-		var haze := lerpf(_skyline_haze[i], 0.92, thick)
+		var fogged := 1.0 - exp(-_skyline_radius[i] * env.fog_density)
+		var haze := maxf(_skyline_haze[i], fogged * 0.93)
 		_skyline_mats[i].albedo_color = (_skyline_rock[i] * light).lerp(env.fog_light_color, haze)
 	if cam:
 		hole_root.global_position = cam.global_position + HOLE_DIR.normalized() * HOLE_DISTANCE
