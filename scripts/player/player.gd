@@ -49,7 +49,7 @@ var tool_hint := ""
 var _pitch := 0.0
 var _viewmodel: Node3D
 var _vm_spinners: Array[Node3D] = []
-var _vm_base := Vector3(0.24, -0.25, -0.5)
+var _vm_base := Vector3(0.2, -0.22, -0.46)
 var _vm_kick := 0.0
 var _bob := 0.0
 ## Seconds between the drill's small erosion steps.
@@ -97,8 +97,8 @@ func _ready() -> void:
 
 	_viewmodel = (load("res://assets/models/hand_drill.glb") as PackedScene).instantiate()
 	_viewmodel.position = _vm_base
-	_viewmodel.rotation_degrees = Vector3(3, 5, 0)
-	_viewmodel.scale = Vector3.ONE * 0.62
+	_viewmodel.rotation_degrees = Vector3(4, 9, 0)
+	_viewmodel.scale = Vector3.ONE * 0.7
 	camera.add_child(_viewmodel)
 	_prepare_viewmodel(_viewmodel)
 

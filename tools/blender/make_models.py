@@ -868,9 +868,9 @@ def hand_drill():
     cyl("Neck", 0.08, 0.14, (0, 0.25, 0), "steel", rot=(PI / 2, 0, 0), verts=10, bevel=0.01, parent=root)
     for y in (0.21, 0.27):
         tube(f"NeckRing{y}", 0.088, 0.02, 0.018, (0, y, 0), "dark", rot=(PI / 2, 0, 0), verts=10, parent=root)
-    for side in (-1, 1):
-        cyl(f"Knob{side}", 0.05, 0.04, (side * 0.115, 0.13, 0.02), "orange", rot=(0, PI / 2, 0), verts=10, bevel=0.008, parent=root)
-        cyl(f"KnobCap{side}", 0.022, 0.05, (side * 0.12, 0.13, 0.02), "dark", rot=(0, PI / 2, 0), verts=8, bevel=0.0, parent=root)
+    # A side knob on the right only; the left hand holds the housing there.
+    cyl("Knob", 0.05, 0.04, (0.115, 0.13, 0.02), "orange", rot=(0, PI / 2, 0), verts=10, bevel=0.008, parent=root)
+    cyl("KnobCap", 0.022, 0.05, (0.12, 0.13, 0.02), "dark", rot=(0, PI / 2, 0), verts=8, bevel=0.0, parent=root)
     tube("Collar", 0.11, 0.035, 0.05, (0, 0.33, 0), "orange", rot=(PI / 2, 0, 0), verts=12, parent=root)
 
     # The bit: three staggered rows of picks on a drum, and a studded nose.
@@ -892,26 +892,45 @@ def hand_drill():
     pipe("HoseA", [(0.04, 0.08, -0.17), (0.05, 0.06, -0.26), (0.1, -0.08, -0.36), (0.16, -0.3, -0.5)], 0.02, "rubber", parent=root)
     pipe("HoseB", [(-0.03, 0.03, -0.17), (-0.03, 0.0, -0.27), (0.02, -0.14, -0.38), (0.06, -0.36, -0.52)], 0.017, "yellow", parent=root)
 
-    # Left hand clamped over the front of the housing, fingers curled over
-    # the top edge, the cuff and sleeve running back out of frame.
-    box("PalmL", (0.05, 0.12, 0.12), (-0.12, 0.13, 0.03), "glove", 0.02, rot=(0, 0.15, 0), parent=root)
-    for i in range(4):
-        y = 0.085 + i * 0.03
-        box(f"FingerL{i}", (0.07, 0.025, 0.034), (-0.085, y, 0.112), "glove", 0.008, rot=(0, 0.6, 0), parent=root)
-        box(f"TipL{i}", (0.04, 0.023, 0.03), (-0.04, y, 0.112), "dark", 0.006, rot=(0, 0.2, 0), parent=root)
-    box("KnucklesL", (0.03, 0.12, 0.045), (-0.125, 0.13, 0.085), "dark", 0.008, parent=root)
-    box("ThumbL", (0.03, 0.07, 0.035), (-0.1, 0.17, -0.05), "glove", 0.01, rot=(0.3, 0, 0), parent=root)
-    box("CuffL", (0.11, 0.1, 0.12), (-0.16, 0.07, -0.03), "orange", 0.02, rot=(0.8, 0.0, 0.3), parent=root)
-    box("SleeveL", (0.14, 0.4, 0.14), (-0.22, -0.08, -0.19), "steel", 0.04, rot=(0.8, 0.0, 0.3), parent=root)
-    box("PadL", (0.1, 0.1, 0.06), (-0.26, -0.16, -0.29), "dark", 0.02, rot=(0.8, 0.0, 0.3), parent=root)
+    # Gloved hands, built round so they read as hands at a glance: a padded
+    # palm, separate curled fingers, an orange knuckle guard, a gauntlet cuff
+    # and a soft sleeve running back out of frame.
+    from mathutils import Vector as V
 
-    # Right hand round the back bar of the D-handle.
-    box("HandR", (0.12, 0.08, 0.12), (0.0, -0.42, 0.05), "glove", 0.03, parent=root)
-    box("KnucklesR", (0.125, 0.03, 0.05), (0.0, -0.385, 0.08), "dark", 0.01, parent=root)
-    box("ThumbR", (0.035, 0.07, 0.035), (-0.06, -0.38, 0.1), "glove", 0.01, rot=(0.4, 0, 0), parent=root)
-    box("CuffR", (0.13, 0.1, 0.13), (0.01, -0.5, 0.0), "orange", 0.02, rot=(0.5, 0, -0.1), parent=root)
-    box("SleeveR", (0.15, 0.4, 0.15), (0.04, -0.66, -0.12), "steel", 0.04, rot=(0.6, 0, -0.12), parent=root)
-    box("BandR", (0.16, 0.05, 0.16), (0.03, -0.55, -0.04), "orange_dark", 0.015, rot=(0.6, 0, -0.12), parent=root)
+    def arm(side, wrist, away, cuff_r, sleeve_r):
+        """Cuff, strap and sleeve along a line from the wrist out of frame."""
+        d = V(away).normalized()
+        rot = d.to_track_quat("Z", "Y").to_euler()
+        w = V(wrist)
+        cyl(f"Cuff{side}", cuff_r, 0.12, tuple(w + d * 0.06), "orange", rot=rot, verts=10, bevel=0.015, parent=root)
+        tube(f"CuffRim{side}", cuff_r + 0.003, 0.012, 0.02, tuple(w + d * 0.005), "dark", rot=rot, verts=10, parent=root)
+        tube(f"Strap{side}", sleeve_r + 0.003, 0.02, 0.04, tuple(w + d * 0.2), "rubber", rot=rot, verts=10, parent=root)
+        cyl(f"Sleeve{side}", sleeve_r, 0.55, tuple(w + d * 0.39), "sleeve", rot=rot, verts=10, bevel=0.03, parent=root)
+
+    def finger(name, base, length, radius, rot, parent):
+        cyl(name, radius, length, base, "glove", rot=rot, verts=8, bevel=0.006, parent=parent)
+
+    # Left hand clamped over the front of the housing, fingers curled over the top.
+    lh = empty("HandL", (-0.118, 0.13, 0.03), parent=root, rot=(0, 0.12, 0))
+    box("PalmL", (0.06, 0.13, 0.13), (0, 0, 0), "glove", 0.03, parent=lh)
+    box("GuardL", (0.028, 0.11, 0.07), (-0.032, 0, 0.02), "orange", 0.012, parent=lh)
+    for i in range(4):
+        y = -0.045 + i * 0.031
+        finger(f"FingerL{i}a", (0.01, y, 0.085), 0.05, 0.016, (0, 0.5, 0), lh)
+        finger(f"FingerL{i}b", (0.045, y, 0.1), 0.045, 0.015, (0, 1.45, 0), lh)
+    finger("ThumbL", (0.01, 0.06, -0.06), 0.08, 0.019, (0.5, 0.3, 0), lh)
+    # The forearm drops away below the housing, so the glove sits clear above it.
+    arm("L", (-0.14, 0.11, -0.05), (-0.3, -0.35, -0.89), 0.07, 0.085)
+
+    # Right hand round the back bar of the D-handle, thumb over the top.
+    rh = empty("HandR", (0.0, -0.42, 0.05), parent=root)
+    box("PalmR", (0.11, 0.07, 0.12), (0, -0.01, 0), "glove", 0.03, parent=rh)
+    box("GuardR", (0.1, 0.03, 0.06), (0, -0.045, 0.025), "orange", 0.012, parent=rh)
+    for i in range(4):
+        x = -0.042 + i * 0.028
+        finger(f"FingerR{i}", (x, 0.03, 0.02), 0.08, 0.015, (0.2, 0, 0), rh)
+    finger("ThumbR", (-0.065, 0.02, 0.05), 0.07, 0.018, (1.2, 0, 0.3), rh)
+    arm("R", (0.01, -0.47, 0.0), (0.12, -0.8, -0.58), 0.075, 0.09)
     kit.finish_model(top, tile=0.35)
     kit.export("hand_drill")
 

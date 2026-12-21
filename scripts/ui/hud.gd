@@ -3,8 +3,8 @@ extends CanvasLayer
 ## The on-screen readouts, built in code. Reads GameState, the player and the
 ## storm; changes none of them.
 
-const PANEL_BG := Color(0.07, 0.09, 0.1, 0.72)
-const PANEL_EDGE := Color(0.62, 0.72, 0.74, 0.45)
+const PANEL_BG := Color(0.035, 0.045, 0.055, 0.66)
+const PANEL_EDGE := Color(0.62, 0.72, 0.74, 0.28)
 const ACCENT := Color(0.95, 0.55, 0.15)
 const TEXT := Color(0.86, 0.9, 0.9)
 
@@ -19,12 +19,12 @@ var lander_pos := Vector3.ZERO
 
 var _tier_label: Label
 var _tier_bar: ProgressBar
-var _tier_needs: Label
+var _tier_needs: RichTextLabel
 var _consumed: Label
 var _power_bar: ProgressBar
 var _power_label: Label
 var _storm_label: Label
-var _pack: Label
+var _pack: RichTextLabel
 var _hint: Label
 var _aim: Label
 var _messages: VBoxContainer
@@ -50,6 +50,7 @@ func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = _make_theme()
 	add_child(root)
 
 	# Top left: containment tier and what the next delivery needs.
@@ -58,7 +59,7 @@ func _ready() -> void:
 	tl.add_child(v)
 	_tier_label = _label(v, "CONTAINMENT TIER 0", 17)
 	_tier_bar = _bar(v, ACCENT)
-	_tier_needs = _label(v, "", 13, TEXT.darkened(0.15))
+	_tier_needs = _rich(v, 13)
 	_strain_label = _label(v, "STRAIN", 12, Color(0.8, 0.6, 1.0))
 	_strain_bar = _bar(v, Color(0.72, 0.45, 1.0))
 	_goal_panel = PanelContainer.new()
@@ -87,7 +88,8 @@ func _ready() -> void:
 
 	# Bottom left: the pack.
 	var bl := _panel(root, Control.PRESET_BOTTOM_LEFT, Vector2(20, -20), Vector2(230, 0))
-	_pack = _label(bl, "", 14)
+	_pack = _rich(bl, 14)
+	_pack.custom_minimum_size.x = 200
 
 	# Bottom centre: tool slots and the current tool's controls.
 	var bottom := VBoxContainer.new()
@@ -104,10 +106,11 @@ func _ready() -> void:
 	slots.alignment = BoxContainer.ALIGNMENT_CENTER
 	slots.add_theme_constant_override("separation", 10)
 	bottom.add_child(slots)
-	for name in ["1  DRILL", "2  GRADER", "3  BUILD"]:
+	for name in ["DRILL", "GRADER", "BUILD"]:
 		var p := PanelContainer.new()
-		p.custom_minimum_size = Vector2(110, 44)
-		var l := _label(p, name, 15)
+		p.custom_minimum_size = Vector2(104, 38)
+		var l := _rich(p, 14)
+		l.text = "[color=#%s]%d[/color]  %s" % [ACCENT.to_html(false), _slots.size() + 1, name]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		slots.add_child(p)
@@ -118,7 +121,7 @@ func _ready() -> void:
 	_build_list = _label(_build_panel, "", 14)
 
 	# Top centre: compass.
-	_font = ThemeDB.fallback_font
+	_font = hud_font()
 	_compass = Control.new()
 	_compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_compass.custom_minimum_size = Vector2(COMPASS_W, 34)
@@ -287,17 +290,67 @@ func _unhandled_input(event: InputEvent) -> void:
 		_help.visible = not _help.visible
 
 
+## A thin, square instrument panel: dark glass, a hairline edge, and a
+## brighter rule along the top.
 func _style(border := PANEL_EDGE, bg := PANEL_BG) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(6)
-	s.content_margin_left = 14
-	s.content_margin_right = 14
-	s.content_margin_top = 10
-	s.content_margin_bottom = 10
+	s.border_width_top = 2
+	s.set_corner_radius_all(2)
+	s.content_margin_left = 12
+	s.content_margin_right = 12
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	s.shadow_color = Color(0, 0, 0, 0.25)
+	s.shadow_size = 6
 	return s
+
+
+static var _hud_font: Font
+
+
+## A condensed, engineered face where the system has one (Bahnschrift on
+## Windows), else the default.
+static func hud_font() -> Font:
+	if _hud_font == null:
+		var f := SystemFont.new()
+		f.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "DejaVu Sans Condensed", "Segoe UI"])
+		f.font_weight = 500
+		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		_hud_font = f
+	return _hud_font
+
+
+func _make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = hud_font()
+	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.6))
+	t.set_constant("shadow_offset_x", "Label", 1)
+	t.set_constant("shadow_offset_y", "Label", 1)
+	t.set_color("font_shadow_color", "RichTextLabel", Color(0, 0, 0, 0.6))
+	t.set_constant("shadow_offset_x", "RichTextLabel", 1)
+	t.set_constant("shadow_offset_y", "RichTextLabel", 1)
+	return t
+
+
+func _rich(parent: Node, size: int, color := TEXT) -> RichTextLabel:
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.add_theme_font_size_override("normal_font_size", size)
+	l.add_theme_color_override("default_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+## An item name with a swatch of its colour in front.
+func _item_tag(id: StringName) -> String:
+	return "[color=#%s]■[/color] %s" % [Db.item_color(id).to_html(false), Db.item_name(id)]
 
 
 func _panel(parent: Control, preset: int, offset: Vector2, min_size: Vector2) -> PanelContainer:
@@ -436,10 +489,11 @@ func _process(_delta: float) -> void:
 	_update_tally(_delta)
 	_tier_label.text = "CONTAINMENT TIER %d" % GameState.tier
 	_tier_bar.value = GameState.delivery_progress()
-	var needs: Array[String] = ["Next delivery:"]
+	var needs: Array[String] = ["[color=#9aa6a8]NEXT DELIVERY[/color]"]
 	var req := GameState.current_requirements()
 	for id in req:
-		needs.append("  %s  %d / %d" % [Db.item_name(id), GameState.delivered.get(id, 0), req[id]])
+		var got: int = GameState.delivered.get(id, 0)
+		needs.append("%s  [color=#%s]%d / %d[/color]" % [_item_tag(id), "8fe39a" if got >= req[id] else "dfe6e6", got, req[id]])
 	_tier_needs.text = "\n".join(needs)
 	_strain_label.text = "STRAIN %d" % int(GameState.strain)
 	_strain_bar.value = GameState.strain01()
@@ -485,12 +539,13 @@ func _process(_delta: float) -> void:
 		_goal.text = objectives.current()
 	_compass.queue_redraw()
 
-	var lines: Array[String] = ["PACK  %d / %d" % [GameState.pack_total(), GameState.pack_capacity()],
-		"Rubble canister  %d / %d" % [GameState.rubble, GameState.rubble_capacity()]]
+	var full := GameState.pack_total() >= GameState.pack_capacity()
+	var lines: Array[String] = ["[color=#9aa6a8]PACK[/color]  [color=#%s]%d / %d[/color]" % ["ff8a4a" if full else "dfe6e6", GameState.pack_total(), GameState.pack_capacity()],
+		"[color=#9aa6a8]RUBBLE[/color]  %d / %d" % [GameState.rubble, GameState.rubble_capacity()]]
 	var ids := GameState.inventory.keys()
 	ids.sort()
 	for id in ids:
-		lines.append("%s  %d" % [Db.item_name(id), GameState.inventory[id]])
+		lines.append("%s  %d" % [_item_tag(id), GameState.inventory[id]])
 	_pack.text = "\n".join(lines)
 
 	if player:

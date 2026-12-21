@@ -38,7 +38,8 @@ PALETTE = {
     "glass": ((0.12, 0.42, 0.50), 0.1, 0.2),
     "panel": ((0.05, 0.10, 0.26), 0.25, 0.4),
     "dark_rock": ((0.15, 0.13, 0.15), 0.9, 0.0),
-    "glove": ((0.10, 0.105, 0.11), 0.8, 0.0),
+    "glove": ((0.2, 0.2, 0.21), 0.85, 0.0),
+    "sleeve": ((0.07, 0.075, 0.08), 0.9, 0.0),
     "brick": ((0.22, 0.10, 0.07), 0.9, 0.0),
 }
 EMISSIVE = {
@@ -59,7 +60,7 @@ TEXTURED = {
     "green": "paint", "green_dark": "paint", "orange": "paint", "orange_dark": "paint",
     "yellow": "paint", "white": "paint", "dark": "paint",
     "steel": "steel", "steel_light": "steel", "rubber": "rubber",
-    "dark_rock": "rock", "brick": "rock", "glove": "fabric",
+    "dark_rock": "rock", "brick": "rock", "glove": "rubber", "sleeve": "rubber",
 }
 
 
