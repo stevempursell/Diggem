@@ -9,6 +9,10 @@ var _item_mesh: MeshInstance3D
 var _item_mats: Dictionary = {}
 var _rocket: Node3D
 var _flame: CPUParticles3D
+var _plume: MeshInstance3D
+var _plume_light: OmniLight3D
+var _trail: CPUParticles3D
+var _pad_smoke: CPUParticles3D
 var _body: StaticBody3D
 var _last_bite_seen: Array = []
 var _spin_speed := 0.0
@@ -90,7 +94,7 @@ func _ready() -> void:
 		_rocket.position = Vector3(0, 0.38, 0)
 		add_child(_rocket)
 		_flame = CPUParticles3D.new()
-		_flame.amount = 60
+		_flame.amount = 160
 		_flame.lifetime = 0.8
 		_flame.direction = Vector3.DOWN
 		_flame.spread = 14.0
@@ -99,26 +103,145 @@ func _ready() -> void:
 		_flame.gravity = Vector3.ZERO
 		_flame.scale_amount_min = 0.6
 		_flame.scale_amount_max = 1.8
-		var fm := SphereMesh.new()
-		fm.radius = 0.3
-		fm.height = 0.6
-		fm.radial_segments = 6
-		fm.rings = 3
+		# Soft glowing puffs, added on top of each other so the exhaust reads
+		# as one hot stream rather than a string of beads.
+		Effects._meshes()
+		var fm := QuadMesh.new()
+		fm.size = Vector2(1.1, 1.1)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.vertex_color_use_as_albedo = true
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.albedo_texture = (Effects._dust_mesh.material as StandardMaterial3D).albedo_texture
+		mat.disable_fog = true
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		fm.material = mat
 		_flame.mesh = fm
 		var grad := Gradient.new()
-		grad.set_color(0, Color(4.0, 2.6, 1.2))
-		grad.set_color(1, Color(0.5, 0.45, 0.45))
+		grad.set_color(0, Color(4.0, 2.6, 1.2, 1.0))
+		grad.set_color(1, Color(0.6, 0.3, 0.15, 0.0))
 		_flame.color_ramp = grad
 		_flame.local_coords = false
 		_flame.emitting = false
 		_rocket.add_child(_flame)
+		_make_launch_fx()
+
+
+## The parts of a launch beyond the flame sparks: a white-hot plume, a light
+## that throws the pad and the ground orange, smoke billowing out across the
+## pad at ignition, and a trail that hangs in the sky after the rocket.
+func _make_launch_fx() -> void:
+	Effects._meshes()
+	_plume = MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.42
+	cone.bottom_radius = 0.06
+	cone.height = 4.0
+	cone.radial_segments = 10
+	cone.rings = 1
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pm.albedo_color = Color(3.0, 1.9, 0.9, 0.85)
+	pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	pm.disable_fog = true
+	cone.material = pm
+	_plume.mesh = cone
+	_plume.position.y = -2.0
+	_plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plume.visible = false
+	_rocket.add_child(_plume)
+	_plume_light = OmniLight3D.new()
+	_plume_light.light_color = Color(1.0, 0.6, 0.28)
+	_plume_light.light_energy = 0.0
+	_plume_light.omni_range = 26.0
+	_plume_light.omni_attenuation = 1.4
+	_plume_light.position.y = -1.0
+	_rocket.add_child(_plume_light)
+
+	_trail = CPUParticles3D.new()
+	_trail.mesh = Effects._dust_mesh
+	_trail.amount = 900
+	_trail.lifetime = 6.0
+	_trail.direction = Vector3.DOWN
+	_trail.spread = 10.0
+	_trail.initial_velocity_min = 1.0
+	_trail.initial_velocity_max = 3.0
+	_trail.damping_min = 0.6
+	_trail.damping_max = 1.2
+	_trail.gravity = Vector3(0.6, 0.25, 0.2)
+	_trail.scale_amount_min = 3.0
+	_trail.scale_amount_max = 4.6
+	var grow := Curve.new()
+	grow.max_value = 5.0
+	grow.add_point(Vector2(0, 1.0))
+	grow.add_point(Vector2(0.3, 2.4))
+	grow.add_point(Vector2(1, 4.5))
+	_trail.scale_amount_curve = grow
+	var tg := Gradient.new()
+	tg.set_color(0, Color(0.95, 0.9, 0.84, 0.55))
+	tg.set_color(1, Color(0.8, 0.78, 0.8, 0.0))
+	_trail.color_ramp = tg
+	_trail.local_coords = false
+	_trail.emitting = false
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_trail.position.y = -1.2
+	_rocket.add_child(_trail)
+
+	_pad_smoke = CPUParticles3D.new()
+	_pad_smoke.mesh = Effects._dust_mesh
+	_pad_smoke.amount = 320
+	_pad_smoke.lifetime = 6.0
+	_pad_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_pad_smoke.emission_sphere_radius = 0.8
+	_pad_smoke.direction = Vector3(1, 0.12, 0)
+	_pad_smoke.spread = 180.0
+	_pad_smoke.flatness = 0.85
+	_pad_smoke.initial_velocity_min = 3.0
+	_pad_smoke.initial_velocity_max = 7.0
+	_pad_smoke.damping_min = 1.6
+	_pad_smoke.damping_max = 2.6
+	_pad_smoke.gravity = Vector3(0.3, 0.35, 0.1)
+	_pad_smoke.scale_amount_min = 3.4
+	_pad_smoke.scale_amount_max = 5.2
+	var swell := Curve.new()
+	swell.max_value = 4.0
+	swell.add_point(Vector2(0, 0.6))
+	swell.add_point(Vector2(0.4, 2.2))
+	swell.add_point(Vector2(1, 3.2))
+	_pad_smoke.scale_amount_curve = swell
+	var sg := Gradient.new()
+	sg.set_color(0, Color(0.9, 0.86, 0.8, 0.55))
+	sg.set_color(1, Color(0.72, 0.68, 0.66, 0.0))
+	_pad_smoke.color_ramp = sg
+	_pad_smoke.local_coords = false
+	_pad_smoke.emitting = false
+	_pad_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pad_smoke.position.y = 0.6
+	add_child(_pad_smoke)
+
+
+func _update_launch_fx(pad: LaunchPad, h: float) -> void:
+	var burning := pad.state != LaunchPad.State.LOADING
+	var lifting := pad.state == LaunchPad.State.LAUNCHING
+	# Ignition: the plume grows over the first moment, before the rocket moves.
+	var ignite := clampf(pad.timer / 1.2, 0.0, 1.0) if lifting else (1.0 if burning else 0.0)
+	_plume.visible = burning
+	if burning:
+		var flick := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.06) * sin(Time.get_ticks_msec() * 0.023)
+		_plume.scale = Vector3(flick, ignite * (0.7 + 0.6 * flick) * (1.0 + h * 2.5), flick)
+		_plume.position.y = -2.0 * _plume.scale.y
+	_plume_light.light_energy = (7.0 * ignite * (0.8 + 0.2 * randf())) if burning else 0.0
+	# Smoke billows out from the pad while the rocket is still close to it.
+	_pad_smoke.emitting = lifting and pad.timer < 3.8
+	_trail.emitting = lifting and h > 0.0005 and h < 0.7
 
 
 var _was_starved := false
+
 static var _last_fuel_warn := -100000
 var _smoke: CPUParticles3D
 var _fire_light: OmniLight3D
@@ -447,4 +570,5 @@ func _process(delta: float) -> void:
 		var shake := 0.04 if pad.state == LaunchPad.State.LAUNCHING else 0.0
 		_rocket.position.x = randf_range(-shake, shake)
 		_flame.emitting = pad.state != LaunchPad.State.LOADING
+		_update_launch_fx(pad, h)
 		_rocket.visible = h < 0.98

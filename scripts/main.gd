@@ -29,6 +29,7 @@ extends Node3D
 ##   --quake            set off a tidal quake as soon as the world is ready
 ##   --wreck            place the last crew's wrecked cargo pod, as a new game does
 ##   --tier=N           start at containment tier N, with its field request already open
+##   --launch=SEC       load the pad with the delivery after SEC seconds, so it launches
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
 ##   --uitest           headless: title, new game, pause, quit to title, continue
@@ -330,6 +331,13 @@ func _on_world_ready() -> void:
 		var open := GameState.current_request()
 		GameState._request_announced = open.id if open else &""
 		GameState.add_item(&"cinderite_ore", 34)
+	if _args.has("launch"):
+		# Load the first pad with this tier's delivery a moment in, so it lifts off.
+		var need := Db.tier_requirements(GameState.tier)
+		for id in need:
+			GameState.add_item(id, int(need[id]))
+		get_tree().create_timer(float(_args.launch)).timeout.connect(func():
+			factory.machine_at(PAD_ORIGIN).interact())
 	if _args.has("eject"):
 		var d := ejecta.launch(22.0, 3.0, _args.eject)
 		if not d.is_empty():
