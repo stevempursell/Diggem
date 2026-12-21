@@ -27,6 +27,7 @@ extends Node3D
 ##   --scan             send a scanner ping as soon as the world is ready
 ##   --eject=ore|pod    drop ejecta 30 m in front of the camera, landing in 3 s
 ##   --quake            set off a tidal quake as soon as the world is ready
+##   --wreck            place the last crew's wrecked cargo pod, as a new game does
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
 ##   --uitest           headless: title, new game, pause, quit to title, continue
@@ -58,6 +59,7 @@ var _saving := false
 var _loading := false
 var _save_enabled := false
 var _pending_load := {}
+var _mode := ""
 var _autosave_left := AUTOSAVE_SECONDS
 static var uitest_stage := 0
 var _fps_timer := 0.0
@@ -119,6 +121,7 @@ var _load_warning := ""
 
 
 func _start(mode: String) -> void:
+	_mode = mode
 	GameState.reset()
 	var stream: VoxelStream = null
 	if mode == "new":
@@ -291,6 +294,11 @@ func _on_world_ready() -> void:
 		factory.place(Db.machine(&"launch_pad"), PAD_ORIGIN, 0, 0.0)
 		GameState.message.emit("F1 for controls.")
 		GameState.radio.emit("Breaker, this is Lattice Control. You're planetside. Dig ore, smelt it, and put plate on that launch pad. That thing overhead isn't waiting.")
+		# Test worlds leave the wreck out, so their drop counts stay their own.
+		if _mode == "new" or _args.has("wreck"):
+			ejecta.place_wreck()
+			get_tree().create_timer(40.0).timeout.connect(func():
+				GameState.radio.emit("One more thing, Breaker. The last crew's cargo pod is still lying %s of you, under that smoke. Fuel and a bigger pack, if you want the walk. It's on your compass." % ejecta._compass(Ejecta.WRECK_OFFSET)))
 	else:
 		_loading = true
 		SaveGame.apply(self, _pending_load)
@@ -783,6 +791,14 @@ func _autotest() -> void:
 	if dug_ej != ore.total or ejecta.drops.has(ore) or ejecta.drops.has(pod) or not ore.has("node"):
 		print("FAIL: ejecta")
 		ok = false
+	# 9a. The wrecked pod pays out fuel and pack space, once.
+	var wreck := ejecta.place_wreck()
+	var fuel_before := GameState.count(&"cinderite_ore")
+	var bonus_before := GameState.pack_bonus
+	ejecta.interact(wreck)
+	if GameState.count(&"cinderite_ore") <= fuel_before or GameState.pack_bonus != bonus_before + 50 or ejecta.drops.has(wreck):
+		print("FAIL: wrecked pod")
+		ok = false
 	# 10. Digging may not undermine a machine or the lander; far terrain is not bored blind.
 	var pad_m := factory.machine_at(PAD_ORIGIN)
 	var under_pad := Digging.bite(factory.voxel_tool, pad_m.center() + Vector3(0, -1.5, 0), 1.6)
@@ -886,7 +902,10 @@ func _savetest() -> void:
 		print("FAIL: smelter missing"); ok = false
 	else:
 		print("  smelter: ", sm.describe().replace("\n", " | "))
-	if ejecta.drops.size() != 1 or ejecta.drops[0].units != 77 or ejecta.drops[0].landed:
+	# A new game's wrecked pod and the ore fall the write step launched.
+	var ore_falls := ejecta.drops.filter(func(d): return d.kind == "ore")
+	var wrecks := ejecta.drops.filter(func(d): return d.get("wreck", false))
+	if ejecta.drops.size() != 2 or ore_falls.size() != 1 or wrecks.size() != 1 or ore_falls[0].units != 77 or ore_falls[0].landed or not wrecks[0].landed:
 		print("FAIL: ejecta not restored: ", ejecta.drops); ok = false
 	if GameState.count(&"rock") != 40 or absf(clock.t - 0.55) > 0.01 or absf(GameState.strain - 42.0) > 0.5:
 		print("FAIL: game state not restored"); ok = false

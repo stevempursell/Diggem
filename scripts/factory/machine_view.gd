@@ -152,6 +152,7 @@ func _make_fire() -> void:
 	_smoke.scale_amount_min = 0.7
 	_smoke.scale_amount_max = 1.3
 	var grow := Curve.new()
+	grow.max_value = 3.0
 	grow.add_point(Vector2(0, 0.35))
 	grow.add_point(Vector2(1, 2.2))
 	_smoke.scale_amount_curve = grow

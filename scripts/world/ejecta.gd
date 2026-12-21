@@ -59,7 +59,8 @@ func _process(delta: float) -> void:
 
 
 func _waiting() -> int:
-	return drops.size()
+	# The wreck is not from the hole, so it does not hold back what falls out of it.
+	return drops.filter(func(d): return not d.get("wreck", false)).size()
 
 
 ## Starts a drop. `dist` and `eta` are only overridden by tests and screenshots.
@@ -93,6 +94,20 @@ func launch(dist := -1.0, eta := FALL_SECONDS, kind := "") -> Dictionary:
 	_make_streak(d)
 	Sfx.play("launch", -10.0, 0.6)
 	GameState.radio.emit("Something just came back out of the hole, Breaker. Don't ask me how. It's coming down %s of your pod. I've put it on your compass." % _compass(pos - lander_pos))
+	return d
+
+
+const WRECK_OFFSET := Vector3(-45, 0, -60)
+const WRECK_FUEL := 30
+const WRECK_LOG := "Breaker log, T. Vey, last entry. Pod's holed and I'm not carrying this lot back. Whoever comes next: keep the burners fed, and get the solar order paid before your first night."
+
+
+## The last Breaker's cargo pod, lying a walk from the lander from the first
+## minute: a reason to leave the landing site, paid in fuel and pack space.
+func place_wreck() -> Dictionary:
+	var d := {"kind": "pod", "pos": lander_pos + WRECK_OFFSET, "eta": 0.0, "landed": true,
+		"cratered": false, "bonus": true, "log": WRECK_LOG, "wreck": true}
+	drops.append(d)
 	return d
 
 
@@ -229,6 +244,9 @@ func _build(d: Dictionary) -> void:
 	if d.kind == "pod":
 		root.rotation.x = 0.25
 		root.scale = Vector3.ONE * 1.4
+	if d.get("wreck", false):
+		root.rotation.x = 0.7
+		_smoke_column(d.pos)
 	var body := StaticBody3D.new()
 	body.collision_layer = Factory.MACHINE_LAYER
 	body.collision_mask = 0
@@ -262,8 +280,45 @@ func _build(d: Dictionary) -> void:
 		_tint_crystals(model, m)
 		_scale_boulder(d, root)
 	else:
-		lamp.light_color = Color(0.4, 1.0, 0.5)
+		lamp.light_color = Color(1.0, 0.6, 0.25) if d.get("wreck", false) else Color(0.4, 1.0, 0.5)
 	d.node = root
+
+
+## A tall dark smoke column over the wreck, so it can be found by eye.
+func _smoke_column(at: Vector3) -> void:
+	Effects._meshes()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.6, 2.6)
+	var m := (Effects._dust_mesh.material as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.disable_fog = true  # fog would wash it out at exactly the range it is meant to be seen from
+	q.material = m
+	var p := CPUParticles3D.new()
+	p.mesh = q
+	p.amount = 70
+	p.lifetime = 11.0
+	p.preprocess = 11.0
+	p.local_coords = false
+	p.direction = Vector3(0.1, 1, 0.04)
+	p.spread = 4.0
+	p.initial_velocity_min = 2.6
+	p.initial_velocity_max = 3.4
+	p.gravity = Vector3(0.22, 0, 0.08)
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.3
+	var grow := Curve.new()
+	grow.max_value = 3.0
+	grow.add_point(Vector2(0, 0.5))
+	grow.add_point(Vector2(1, 2.6))
+	p.scale_amount_curve = grow
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.07, 0.065, 0.06, 0.95))
+	ramp.add_point(0.6, Color(0.12, 0.11, 0.1, 0.8))
+	ramp.set_color(ramp.get_point_count() - 1, Color(0.18, 0.17, 0.16, 0.0))
+	p.color_ramp = ramp
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.global_position = at + Vector3(0, 1.5, 0)
+	p.set_meta("wreck_smoke", true)
 
 
 func _tint_crystals(n: Node, m: Material) -> void:
@@ -295,6 +350,14 @@ func interact(d: Dictionary) -> String:
 	if d.kind == "ore":
 		return "%s ore fall, %d units left. Dig it out with the hand drill." % [Db.item_name(StringName(d.item)), d.units]
 	var got: Array[String] = []
+	if d.get("wreck", false):
+		var fuel := GameState.add_item(&"cinderite_ore", WRECK_FUEL)
+		if fuel > 0:
+			got.append("%d %s" % [fuel, Db.item_name(&"cinderite_ore")])
+		for c in get_children():
+			if c.has_meta("wreck_smoke"):
+				(c as CPUParticles3D).emitting = false
+				get_tree().create_timer(10.0).timeout.connect(c.queue_free)
 	var req := GameState.current_requirements()
 	for id in req:
 		var n := int(ceil(req[id] * 0.05))
@@ -319,7 +382,7 @@ func _remove(d: Dictionary) -> void:
 func markers() -> Array:
 	var out := []
 	for d in drops:
-		var label := "Ore fall" if d.kind == "ore" else "Supply pod"
+		var label := "Ore fall" if d.kind == "ore" else ("Wrecked pod" if d.get("wreck", false) else "Supply pod")
 		if not d.landed:
 			label = "Incoming"
 		out.append([d.pos, label])

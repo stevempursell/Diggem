@@ -43,6 +43,7 @@ static func _meshes() -> void:
 	_dust_ramp.set_color(0, Color(1, 1, 1, 0.75))
 	_dust_ramp.set_color(1, Color(1, 1, 1, 0.0))
 	_dust_curve = Curve.new()
+	_dust_curve.max_value = 2.0
 	_dust_curve.add_point(Vector2(0, 0.4))
 	_dust_curve.add_point(Vector2(0.4, 1.0))
 	_dust_curve.add_point(Vector2(1, 1.3))
