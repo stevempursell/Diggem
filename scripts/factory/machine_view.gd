@@ -23,6 +23,7 @@ func _ready() -> void:
 	rotation.y = -machine.dir * PI / 2.0
 	var model: Node3D = machine.def.model.instantiate()
 	add_child(model)
+	_model = model
 	_find_spinners(model)
 
 	_body = StaticBody3D.new()
@@ -261,7 +262,14 @@ func _item_material(id: StringName) -> Material:
 	return _item_mats[id]
 
 
-const BUILD_SECONDS := 1.0
+const BUILD_SECONDS := 1.5
+## How high a new machine hangs while it prints, before it drops into place.
+const BUILD_LIFT := 0.35
+## Time from the end of printing to landing.
+const DROP_SECONDS := 0.16
+var _model: Node3D
+var _drop_t := -1.0
+var _landed := false
 static var _build_shader: Shader
 ## 0..1 while building in (rising), or taking down (falling); -1 when idle.
 var _build_t := -1.0
@@ -308,6 +316,9 @@ func _start_build(dir: float) -> void:
 				bm.set_shader_parameter("metallic", src.metallic)
 			mi.set_surface_override_material(i, bm)
 			_build_mats.append(bm)
+	# A new machine prints hanging a little above its spot, then drops.
+	if _model and dir > 0.0:
+		_model.position.y = BUILD_LIFT
 	_set_cut(0.0 if dir > 0.0 else 1.0)
 
 
@@ -319,9 +330,14 @@ func _collect_meshes(n: Node) -> void:
 
 
 func _set_cut(t: float) -> void:
-	var y := global_position.y - 0.1 + (machine.def.collision_height + 0.6) * t
+	var base := global_position.y + (_model.position.y if _model else 0.0)
+	var y := base - 0.1 + (machine.def.collision_height + 0.6) * t
 	for bm in _build_mats:
 		bm.set_shader_parameter("cut_y", y)
+		bm.set_shader_parameter("base_y", base)
+		# The hologram fades in over the first moment of a build, and out at
+		# the end of a dismantle.
+		bm.set_shader_parameter("holo", clampf(_build_t * 6.0, 0.0, 1.0) if _build_dir > 0.0 else clampf(_build_t * 3.0, 0.0, 1.0))
 
 
 func _update_build(delta: float) -> void:
@@ -331,14 +347,16 @@ func _update_build(delta: float) -> void:
 	_set_cut(1.0 - pow(1.0 - t, 2.0))
 	_build_spark -= delta
 	if _build_spark <= 0.0:
-		_build_spark = 0.08
+		_build_spark = 0.1
 		var fp := Vector2(machine.def.footprint) * Factory.CELL * 0.45
-		var y := global_position.y + (machine.def.collision_height + 0.6) * (1.0 - pow(1.0 - t, 2.0))
+		var y := global_position.y + (_model.position.y if _model else 0.0) + (machine.def.collision_height + 0.6) * (1.0 - pow(1.0 - t, 2.0))
 		var at := global_position + Vector3(randf_range(-fp.x, fp.x), 0, randf_range(-fp.y, fp.y))
 		at.y = y
-		Effects.grind(get_parent(), at, Vector3.UP)
+		Effects.weld(get_parent(), at)
 	if _build_dir > 0.0 and _build_t >= 1.0:
 		_build_t = -1.0
+		_drop_t = 0.0
+		_landed = false
 		for mi in _build_meshes:
 			if is_instance_valid(mi) and mi.mesh:
 				for i in mi.mesh.get_surface_count():
@@ -349,9 +367,36 @@ func _update_build(delta: float) -> void:
 		queue_free()
 
 
+## The drop at the end of a build: falls the last few centimetres, lands with
+## a thump and a ring of dust, and squashes a touch.
+func _update_drop(delta: float) -> void:
+	_drop_t += delta
+	var k := clampf(_drop_t / DROP_SECONDS, 0.0, 1.0)
+	_model.position.y = BUILD_LIFT * (1.0 - k * k)
+	if k >= 1.0 and not _landed:
+		_landed = true
+		_land()
+	# A brief squash and spring back after landing.
+	var after := _drop_t - DROP_SECONDS
+	if after >= 0.0:
+		var squash := 0.06 * exp(-after * 14.0) * cos(after * 40.0)
+		_model.scale = Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5)
+		if after > 0.4:
+			_model.scale = Vector3.ONE
+			_model.position.y = 0.0
+			_drop_t = -1.0
+
+
+func _land() -> void:
+	Sfx.play_at("place", global_position, get_parent(), 2.0, 0.62)
+	Effects.dust_ring(get_parent(), global_position, Vector2(machine.def.footprint) * Factory.CELL * 0.5)
+
+
 func _process(delta: float) -> void:
 	if _build_t >= 0.0:
 		_update_build(delta)
+	if _drop_t >= 0.0 and _model:
+		_update_drop(delta)
 	if _smoke:
 		_update_fire(delta)
 	if _hum:

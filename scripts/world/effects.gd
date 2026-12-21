@@ -153,6 +153,52 @@ static func grind(parent: Node, pos: Vector3, normal: Vector3, chip_color := Col
 	tw.tween_callback(l.queue_free)
 
 
+## A few small bright sparks, like a print head laying down metal.
+static func weld(parent: Node, pos: Vector3) -> void:
+	_meshes()
+	var s := _make(parent, pos, Vector3.UP, _spark_mesh, 5, 0.35)
+	s.color = Color(1.6, 2.6, 3.0)
+	s.initial_velocity_min = 1.0
+	s.initial_velocity_max = 2.5
+	s.spread = 80.0
+	s.gravity = Vector3(0, -9, 0)
+	s.scale_amount_min = 0.4
+	s.scale_amount_max = 0.8
+	s.particle_flag_align_y = true
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Dust kicked out sideways round a footprint when something heavy lands.
+static func dust_ring(parent: Node, center: Vector3, half: Vector2) -> void:
+	_meshes()
+	var n := 8
+	for i in n:
+		var a := TAU * (i + 0.5) / n
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var at := center + Vector3(out.x * half.x, 0.15, out.z * half.y)
+		var d := _make(parent, at, (out + Vector3.UP * 0.25).normalized(), _dust_mesh, 3, 1.8)
+		d.color = Color(0.55, 0.48, 0.4)
+		d.color_ramp = _dust_ramp
+		d.scale_amount_curve = _dust_curve
+		d.scale_amount_min = 0.7
+		d.scale_amount_max = 1.4
+		d.initial_velocity_min = 1.5
+		d.initial_velocity_max = 3.0
+		d.damping_min = 2.0
+		d.damping_max = 3.0
+		d.gravity = Vector3(0.3, 0.35, 0.1)
+		d.spread = 25.0
+		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var g := _make(parent, at, (out + Vector3.UP).normalized(), _chip_mesh, 2, 0.7)
+		g.color = Color(0.45, 0.4, 0.36)
+		g.scale_amount_min = 0.3
+		g.scale_amount_max = 0.7
+		g.initial_velocity_min = 1.5
+		g.initial_velocity_max = 3.0
+		g.spread = 40.0
+		g.gravity = Vector3(0, -14, 0)
+
+
 static func _make(parent: Node, pos: Vector3, normal: Vector3, mesh: Mesh, amount: int, life: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.mesh = mesh
