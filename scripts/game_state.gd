@@ -8,6 +8,8 @@ signal delivery_changed
 signal message(text: String)
 ## Lattice Control, the only voice in the game.
 signal radio(text: String)
+## Ore dug by hand just went into the pack (for the HUD's running tally).
+signal picked_up(id: StringName, n: int)
 
 ## The suit grows with each tier: bigger pack, more power.
 func pack_capacity() -> int:

@@ -116,6 +116,8 @@ func _ready() -> void:
 		_rocket.add_child(_flame)
 
 
+var _was_starved := false
+static var _last_fuel_warn := -100000
 var _smoke: CPUParticles3D
 var _fire_light: OmniLight3D
 var _no_fuel: Label3D
@@ -229,6 +231,12 @@ func _update_fire(delta: float) -> void:
 		var g := machine as LumenGenerator
 		starved = g.fuel <= 0 and g.burn <= 0.0 and machine.factory.power_ratio < 0.99
 	# Pulse, so it catches the eye across the site.
+	if starved and not _was_starved and _build_t < 0.0 and Time.get_ticks_msec() - _last_fuel_warn > 8000:
+		_last_fuel_warn = Time.get_ticks_msec()
+		Sfx.play("ui", -6.0, 0.6)
+		var lumen := machine is LumenGenerator and not machine is BurnerGenerator
+		GameState.message.emit("A %s is out of fuel. Load %s with E." % [machine.def.display_name.to_lower(), "lumen cells" if lumen else "cinderite"])
+	_was_starved = starved
 	_no_fuel.visible = starved and _build_t < 0.0
 	_no_fuel.modulate.a = 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.006)
 

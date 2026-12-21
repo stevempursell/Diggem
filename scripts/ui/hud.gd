@@ -136,6 +136,13 @@ func _ready() -> void:
 		_crosshair.draw_circle(Vector2.ZERO, 3.0, Color(1, 1, 1, 0.85))
 		_crosshair.draw_arc(Vector2.ZERO, 9.0, 0, TAU, 24, Color(1, 1, 1, 0.35), 1.5))
 	root.add_child(_crosshair)
+	_tally_box = VBoxContainer.new()
+	_tally_box.set_anchors_preset(Control.PRESET_CENTER)
+	_tally_box.position += Vector2(70, -34)
+	_tally_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tally_box.add_theme_constant_override("separation", 0)
+	root.add_child(_tally_box)
+	GameState.picked_up.connect(_on_picked_up)
 	_aim = _label(root, "", 15)
 	_aim.set_anchors_preset(Control.PRESET_CENTER)
 	_aim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -339,6 +346,39 @@ func _bar(parent: Node, color: Color) -> ProgressBar:
 	return b
 
 
+## A running tally beside the crosshair of what the drill just pulled out:
+## "+14 Ferrite" counts up while you keep cutting, then fades.
+const TALLY_SECONDS := 2.4
+var _tally_box: VBoxContainer
+var _tally: Dictionary = {}  # item id -> {n, left, label}
+
+
+func _on_picked_up(id: StringName, n: int) -> void:
+	var e: Dictionary = _tally.get(id, {})
+	if e.is_empty():
+		var col := Db.item_color(id).lerp(Color.WHITE, 0.35)
+		var l := _label(_tally_box, "", 18, col)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		l.add_theme_constant_override("shadow_offset_x", 1)
+		l.add_theme_constant_override("shadow_offset_y", 1)
+		e = {"n": 0, "label": l}
+		_tally[id] = e
+	e.n += n
+	e.left = TALLY_SECONDS
+	(e.label as Label).text = "+%d %s" % [e.n, Db.item_name(id)]
+	(e.label as Label).modulate.a = 1.0
+
+
+func _update_tally(delta: float) -> void:
+	for id in _tally.keys():
+		var e: Dictionary = _tally[id]
+		e.left -= delta
+		(e.label as Label).modulate.a = clampf(e.left / 0.6, 0.0, 1.0)
+		if e.left <= 0.0:
+			(e.label as Label).queue_free()
+			_tally.erase(id)
+
+
 func _on_message(text: String) -> void:
 	Sfx.play("message", -14.0)
 	var row := CenterContainer.new()
@@ -393,6 +433,7 @@ func _on_radio(text: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_tally(_delta)
 	_tier_label.text = "CONTAINMENT TIER %d" % GameState.tier
 	_tier_bar.value = GameState.delivery_progress()
 	var needs: Array[String] = ["Next delivery:"]

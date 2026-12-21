@@ -465,6 +465,7 @@ func _collect(got: Dictionary) -> void:
 		lost += got[id] - fit
 		if id != &"rock" and fit > 0:
 			GameState.stat("ore_dug", fit)
+			GameState.picked_up.emit(id, fit)
 			Sfx.play("pickup", -10.0, randf_range(0.95, 1.1))
 	if lost > 0:
 		GameState.message.emit("Pack full. Tip ore into a hopper or smelter.")
