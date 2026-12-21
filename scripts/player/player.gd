@@ -71,6 +71,7 @@ var _jetting := false
 var _empty_warned := false
 var _jet_fx: CPUParticles3D
 var _drill_snd: AudioStreamPlayer
+var _motor_snd: AudioStreamPlayer
 var _jet_snd: AudioStreamPlayer
 var _step_phase := 0.0
 var headlamp: SpotLight3D
@@ -141,8 +142,12 @@ func _ready() -> void:
 	_drill_snd = AudioStreamPlayer.new()
 	_drill_snd.stream = Sfx.streams.get("drill_loop")
 	_drill_snd.bus = "SFX"
-	_drill_snd.volume_db = -9.0
+	_drill_snd.volume_db = -7.0
 	add_child(_drill_snd)
+	_motor_snd = AudioStreamPlayer.new()
+	_motor_snd.stream = Sfx.streams.get("motor_loop")
+	_motor_snd.bus = "SFX"
+	add_child(_motor_snd)
 	_jet_snd = AudioStreamPlayer.new()
 	_jet_snd.stream = Sfx.streams.get("jet_loop")
 	_jet_snd.bus = "SFX"
@@ -275,6 +280,17 @@ func _sounds() -> void:
 		else:
 			_drill_snd.stop()
 	_drill_snd.pitch_scale = 1.0 if tool == Tool.DRILL else 0.7
+	# The motor follows the bit: it winds up as you pull the trigger and
+	# whines down after you let go.
+	var spin01 := clampf(_vm_spin / 34.0, 0.0, 1.0)
+	var motor_on := tool == Tool.DRILL and spin01 > 0.08
+	if motor_on != _motor_snd.playing:
+		if motor_on:
+			_motor_snd.play()
+		else:
+			_motor_snd.stop()
+	_motor_snd.pitch_scale = 0.45 + 0.65 * spin01
+	_motor_snd.volume_db = lerpf(-30.0, -15.0, spin01)
 	if _jetting != _jet_snd.playing:
 		if _jetting:
 			_jet_snd.play()

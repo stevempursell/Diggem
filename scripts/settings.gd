@@ -30,6 +30,18 @@ func _enter_tree() -> void:
 			var idx := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, "Master")
+			# A little open-air reflection off the canyon walls, so sounds sit in
+			# a place instead of in your head.
+			if bus_name == "SFX":
+				var verb := AudioEffectReverb.new()
+				verb.room_size = 0.62
+				verb.damping = 0.55
+				verb.spread = 0.85
+				verb.hipass = 0.15
+				verb.predelay_msec = 40.0
+				verb.dry = 1.0
+				verb.wet = 0.11
+				AudioServer.add_bus_effect(idx, verb)
 
 
 func _ready() -> void:

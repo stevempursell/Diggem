@@ -47,10 +47,11 @@ func _ready() -> void:
 		add_child(keep)
 
 	if not machine is Conveyor and not machine is LaunchPad and not machine is Hopper and not machine is Splitter:
-		var snd := "smelter_loop" if machine is Smelter else ("drill_loop" if machine is DrillRig else "machine_loop")
-		_hum = Sfx.loop_player(snd, self, -16.0 if machine is DrillRig else -12.0)
-		if machine is DrillRig:
-			_hum.pitch_scale = 0.55
+		var fire: bool = (machine is Smelter and (machine as Smelter).uses_fuel()) or machine is BurnerGenerator
+		var snd := "fire_loop" if fire else ("smelter_loop" if machine is Smelter else ("rig_loop" if machine is DrillRig else "machine_loop"))
+		_hum = Sfx.loop_player(snd, self, -13.0 if machine is DrillRig else (-10.0 if fire else -14.0))
+		# A little pitch spread so a row of the same machine doesn't phase.
+		_hum.pitch_scale = randf_range(0.94, 1.06)
 		_hum.position.y = 1.0
 
 	if (machine is Smelter and (machine as Smelter).uses_fuel()) or machine is LumenGenerator:
