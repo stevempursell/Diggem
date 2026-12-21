@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = &"smelter"
 display_name = "Smelter"
-description = "Melts ore into ingots, and lumenite into lumen cells. Takes input on any side, outputs from the glowing front."
+description = "Burns cinderite to melt ore into ingots, and lumenite into lumen cells. One cinderite smelts four. Takes ore and fuel on any side, outputs from the glowing front."
 kind = &"smelter"
 model = ExtResource("2")
 footprint = Vector2i(1, 1)

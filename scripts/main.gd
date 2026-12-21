@@ -428,6 +428,7 @@ func build_demo() -> void:
 	hop._store(&"ferrite_ore", 40)
 	hop._store(&"malachite_ore", 20)
 	place.call(&"smelter", Vector2i(0, 3), 1)
+	(factory.machine_at(Vector2i(0, 3)) as Smelter).fuel = 80.0
 	for id in [&"solar_array", &"drill_rig"]:
 		if not GameState.orders_paid.has(id):
 			GameState.orders_paid.append(id)
@@ -460,7 +461,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F12: quakes.quake()
 			KEY_F8: ejecta.launch()
 			KEY_F11:
-				for id in [&"ferrite_ore", &"malachite_ore", &"lumenite_ore", &"rock"]:
+				for id in [&"ferrite_ore", &"malachite_ore", &"cinderite_ore", &"lumenite_ore", &"rock"]:
 					GameState.add_item(id, 50)
 
 
@@ -636,9 +637,27 @@ func _autotest() -> void:
 		print("FAIL: graded cell is not buildable")
 		ok = false
 	# 3. Build the demo factory and let it run.
-	GameState.add_item(&"ferrite_plate", 30)
-	GameState.add_item(&"copper_wire", 30)
+	var first := GameState.current_requirements()
+	for id in first:
+		GameState.add_item(id, first[id])
 	build_demo()
+	# 3a. The burner phase: a smelter does nothing without cinderite, and a
+	# burner generator only makes power once it is fed.
+	factory.place(Db.machine(&"smelter"), Vector2i(6, 8), 1, 0.0)
+	factory.place(Db.machine(&"burner_generator"), Vector2i(8, 8), 1, 0.0)
+	var cold: Smelter = factory.machine_at(Vector2i(6, 8))
+	var burner: BurnerGenerator = factory.machine_at(Vector2i(8, 8))
+	for i in 4:
+		cold.accept(&"ferrite_ore", Vector2i(6, 9))
+	await get_tree().create_timer(1.5).timeout
+	if cold.recipe != null or burner.power_supply() > 0.0:
+		print("FAIL: smelter or burner ran without fuel"); ok = false
+	cold.accept(&"cinderite_ore", Vector2i(6, 9))
+	burner.accept(&"cinderite_ore", Vector2i(8, 9))
+	await get_tree().create_timer(1.5).timeout
+	print("burner phase: smelter '%s', burner %.0f kW" % [cold.status, burner.power_supply()])
+	if cold.recipe == null or burner.power_supply() <= 0.0:
+		print("FAIL: smelter or burner did not run on cinderite"); ok = false
 	var pad: Machine = factory.machine_at(PAD_ORIGIN)
 	pad.interact()
 	print("loaded by hand, delivery progress %.2f" % GameState.delivery_progress())
@@ -831,6 +850,7 @@ func _savetest() -> void:
 		GameState.add_item(&"ferrite_ore", 50)
 		GameState.add_item(&"malachite_ore", 20)
 		GameState.add_item(&"rock", 40)
+		GameState.add_item(&"cinderite_ore", 5)
 		factory.place(Db.machine(&"smelter"), Vector2i(3, 3), 1, 0.0)
 		factory.machine_at(Vector2i(3, 3)).interact()
 		clock.t = 0.55

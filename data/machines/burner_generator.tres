@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MachineDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/lumen_generator.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"burner_generator"
+display_name = "Burner generator"
+description = "Burns cinderite for 10 kW while anything on the grid wants power. Feed it by hand with E or by conveyor."
+kind = &"burner"
+model = ExtResource("2")
+footprint = Vector2i(1, 1)
+cost = { &"ferrite_ore": 10, &"malachite_ore": 6, &"rock": 10 }
+unlock_tier = 0
+hotkey_order = 6
+work_order = {}
+collision_height = 2.0

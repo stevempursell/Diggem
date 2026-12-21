@@ -8,4 +8,4 @@ input_id = &"malachite_ore"
 input_count = 1
 output_id = &"copper_ingot"
 output_count = 1
-seconds = 2.0
+seconds = 4.0

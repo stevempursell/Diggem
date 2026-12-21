@@ -190,6 +190,7 @@ Smelt ore into ingots, press them into plate, rod and wire, and launch
 them from the pad. Each rocket carries 250 items and eases Strain; finishing
 a contract adds a containment station and opens the next tier.
 Ion storms drain suit power in the open: get under rock or to the lander.
+Smelters and the burner generator burn cinderite, the green ore.
 Machines share the site's power: solar by day, batteries for the night,
 lumen generators once you reach tier 2."""
 

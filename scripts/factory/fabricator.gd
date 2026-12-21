@@ -16,6 +16,10 @@ func recipes() -> Dictionary:
 	return out
 
 
+func uses_fuel() -> bool:
+	return false
+
+
 func alt_interact() -> String:
 	var options: Array[StringName] = []
 	for r in Db.fabrications:

@@ -12,6 +12,18 @@ var out_order: Array[StringName] = []
 var recipe: RecipeDef
 var progress := 0.0
 var _out_timer := 0.0
+## Cinderite on hand, in smelts: one piece is worth SMELTS_PER_FUEL.
+var fuel := 0.0
+
+const FUEL_ID := &"cinderite_ore"
+const SMELTS_PER_FUEL := 4.0
+const FUEL_CAP := 20.0  # pieces
+
+
+## The smelter is a burner: it runs on cinderite, not the grid. The
+## fabricator, which shares this code, is electric.
+func uses_fuel() -> bool:
+	return true
 
 
 ## Input item id -> RecipeDef. The fabricator overrides this.
@@ -20,7 +32,14 @@ func recipes() -> Dictionary:
 
 
 func accept(it: StringName, from: Vector2i) -> bool:
-	if from == front_cell() or not recipes().has(it):
+	if from == front_cell():
+		return false
+	if uses_fuel() and it == FUEL_ID:
+		if fuel > (FUEL_CAP - 1.0) * SMELTS_PER_FUEL:
+			return false
+		fuel += SMELTS_PER_FUEL
+		return true
+	if not recipes().has(it):
 		return false
 	if inputs.get(it, 0) >= INPUT_CAP:
 		return false
@@ -29,21 +48,26 @@ func accept(it: StringName, from: Vector2i) -> bool:
 
 
 func tick(dt: float) -> void:
-	if recipe == null:
+	var speed := factory.power_ratio
+	if uses_fuel():
+		speed = 1.0
+	if recipe == null and (not uses_fuel() or fuel >= 1.0):
 		for id in inputs:
 			var r: RecipeDef = recipes()[id]
 			if inputs[id] >= r.input_count and _sum(outputs) + r.output_count <= OUTPUT_CAP:
 				recipe = r
 				inputs[id] -= r.input_count
+				if uses_fuel():
+					fuel -= 1.0
 				if inputs[id] <= 0:
 					inputs.erase(id)
 				progress = 0.0
 				break
 	spinning = recipe != null
 	if recipe:
-		progress += dt / recipe.seconds * factory.power_ratio
+		progress += dt / recipe.seconds * speed
 		status = "Making %s %d%%" % [Db.item_name(recipe.output_id), int(progress * 100)]
-		if factory.power_ratio < 0.99:
+		if speed < 0.99:
 			status += "  (power %d%%)" % int(factory.power_ratio * 100)
 		if progress >= 1.0:
 			_add(outputs, recipe.output_id, recipe.output_count)
@@ -53,6 +77,8 @@ func tick(dt: float) -> void:
 			for i in recipe.output_count:
 				out_order.append(recipe.output_id)
 			recipe = null
+	elif uses_fuel() and fuel < 1.0 and not inputs.is_empty():
+		status = "Out of fuel: needs cinderite"
 	else:
 		status = "Idle"
 	_out_timer -= dt
@@ -80,6 +106,13 @@ func interact() -> String:
 		took += fit
 	if took:
 		parts.append("Took %d goods" % took)
+	if uses_fuel():
+		var want := int((FUEL_CAP * SMELTS_PER_FUEL - fuel) / SMELTS_PER_FUEL)
+		var f := mini(want, GameState.count(FUEL_ID))
+		if f > 0:
+			GameState.remove_item(FUEL_ID, f)
+			fuel += f * SMELTS_PER_FUEL
+			parts.append("Loaded %d cinderite" % f)
 	var loaded := 0
 	for id in recipes():
 		var room: int = INPUT_CAP - inputs.get(id, 0)
@@ -100,8 +133,9 @@ func describe() -> String:
 	var outs: Array[String] = []
 	for id in outputs:
 		outs.append("%s %d" % [Db.item_name(id), outputs[id]])
-	return "%s  %s\nIn: %s   Out: %s\n%s" % [def.display_name,
-		status, ", ".join(ins) if ins else "-", ", ".join(outs) if outs else "-", controls_text()]
+	var fuel_text := ("   Fuel: %d smelts" % int(fuel)) if uses_fuel() else ""
+	return "%s  %s\nIn: %s   Out: %s%s\n%s" % [def.display_name,
+		status, ", ".join(ins) if ins else "-", ", ".join(outs) if outs else "-", fuel_text, controls_text()]
 
 
 func stat_name() -> String:
@@ -113,15 +147,17 @@ func load_word() -> String:
 
 
 func empty_text() -> String:
-	return "No ore to smelt and nothing ready"
+	return "No ore or cinderite to load and nothing ready"
 
 
 func controls_text() -> String:
-	return "[E] load ore / take ingots"
+	return "[E] load ore and cinderite / take ingots"
 
 
 func held_items() -> Dictionary:
 	var d := inputs.duplicate()
+	if int(fuel / SMELTS_PER_FUEL) > 0:
+		_add(d, FUEL_ID, int(fuel / SMELTS_PER_FUEL))
 	for id in outputs:
 		_add(d, id, outputs[id])
 	return d
@@ -133,6 +169,7 @@ func save_state() -> Dictionary:
 		"out_order": Array(out_order).map(func(s): return String(s)),
 		"recipe": String(recipe.input_id) if recipe else "",
 		"progress": progress,
+		"fuel": fuel,
 	}
 
 
@@ -145,10 +182,11 @@ func load_state(d: Dictionary) -> void:
 	var r: String = d.get("recipe", "")
 	recipe = recipes().get(StringName(r)) if r != "" else null
 	progress = d.get("progress", 0.0)
+	fuel = d.get("fuel", 0.0)
 
 
 const POWER_KW := 5.0
 
 
 func power_draw() -> float:
-	return POWER_KW if recipe != null else 0.0
+	return POWER_KW if recipe != null and not uses_fuel() else 0.0

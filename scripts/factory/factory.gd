@@ -23,6 +23,7 @@ var kinds := {
 	&"launch_pad": LaunchPad,
 	&"solar": SolarArray,
 	&"generator": LumenGenerator,
+	&"burner": BurnerGenerator,
 	&"battery": Battery,
 	&"assembler": Assembler,
 	&"splitter": Splitter,
@@ -37,8 +38,8 @@ var views: Dictionary = {}        # Machine -> MachineView
 var _acc := 0.0
 var clock: DayCycle
 
-## The lander's own reactor, so a first smelter always runs.
-const LANDER_KW := 6.0
+## The lander's own cell: enough to run a fabricator at a crawl, no more.
+const LANDER_KW := 2.0
 ## Share of wanted power machines are getting this tick, 0..1.
 var power_ratio := 1.0
 var power_wanted := 0.0

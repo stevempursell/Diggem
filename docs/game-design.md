@@ -61,7 +61,7 @@ Seven ores plus rubble. Each ore has one job, one depth band and one hardness, a
 | Rubble | Anywhere | 1 | Tier 0 | Waste rock from hand digging. Used as fill to raise ground, and crushed into aggregate for pads. |
 | Ferrite | Surface to 60 m | 1 | Tier 0 | Iron. Structure of everything. |
 | Cuprite | Surface to 60 m | 1 | Tier 0 | Copper. Everything electrical. |
-| Coal | 20 to 60 m | 1 | Tier 1 | Fuel for burner generators, and steel. |
+| Cinderite | Surface to 40 m | 1 | Tier 0 | A yellow-green crystal that burns. Fuel for smelters and burner generators from the first minute, and for steel later. Takes the place of coal. |
 | Quartz | 20 to 150 m | 2 | Tier 2 | Glass, which makes circuits and lenses. |
 | Titanite | 60 to 150 m | 3 | Tier 3 | Titanium for heat-proof parts. |
 | Osmite | Below 150 m | 4 | Tier 4 | Osmium, a dense metal for Lattice anchors. |
@@ -110,7 +110,7 @@ Every machine in the game, by tier. A hazard’s counter always unlocks in the s
 | Conveyor Mk1 | 0 | Moves items | 60/min | None | 1 plate per 2 m |
 | Pad | 0 | A 4 m by 4 m build surface on levelled ground | None | 4 aggregate |
 | Drill Mk1 | 1 | Mines an exposed ore face within 6 m | 30/min | 10 kW | 20 plate, 10 rod, 20 wire |
-| Burner generator | 1 | Burns 5 coal a minute | +50 kW | 20 plate, 10 rod, 20 wire |
+| Burner generator | 0 | Burns 3 cinderite a minute, only while the grid wants power | +10 kW in the alpha (the doc scale is +50 kW) | 10 ferrite ore, 6 cuprite ore, 10 rock |
 | Crusher | 1 | Rubble into aggregate | 30 in/min | 5 kW | 15 plate, 10 rod |
 | Assembler | 1 | Two inputs into one part | 10 out/min | 30 kW | 30 plate, 20 rod, 40 wire |
 | Grounding mast | 1 | Storm cover for machines within 40 m | None | 10 rod, 20 wire |
@@ -141,7 +141,7 @@ Taking a machine down refunds everything. Rearranging is free.
 | Iron rod | Fabricator | 1 iron ingot → 1 | 1 |
 | Copper wire | Fabricator | 1 copper ingot → 2 | 0.5 |
 | **Field brace** | Assembler | 2 plate + 2 rod → 1 | 5 |
-| Steel | Foundry | 2 iron ingot + 1 coal → 2 | 1.5 |
+| Steel | Foundry | 2 iron ingot + 1 cinderite → 2 | 1.5 |
 | Glass | Smelter | 2 quartz → 1 | 2 |
 | Circuit | Assembler | 2 wire + 1 glass → 1 | 3 |
 | Motor | Assembler | 2 steel + 4 wire → 1 | 5 |
@@ -176,14 +176,14 @@ Five rules produce every number in the tables above and below.
 
 The whole campaign consumes about 890,000 units of ore in deliveries. That is three to four large deposits, before counting machines and work orders.
 **Shearite budget.** A field emitter holds 1 Shearite and an anchor core holds 2.5. Tier 4 needs 4,000 units in total, which is 50 minutes of precision mining spread over the tier. Tier 5 needs 6,250, which is why the half-yield harvester unlocks there.
-**Power check, Tier 1.** One brace line is 2 drills, 2 smelters, 2 fabricators and 1 assembler, which draws 100 kW. The pod gives 25 kW, so the line needs 2 burner generators and 10 coal a minute.
+**Power check, Tier 1.** One brace line is 2 drills, 2 smelters, 2 fabricators and 1 assembler, which draws 100 kW. The pod gives 25 kW, so the line needs 2 burner generators and 10 cinderite a minute.
 **Strain check.** Strain rises 20 points an hour and each launch removes 10. Two launches an hour, which is 500 parts, holds it level. Every reference line above delivers at least 600 parts an hour.
 
 ## Tech tree
 Six tiers and a final project. A tier opens when the previous tier’s contract is delivered. Inside a tier, work orders unlock individual machines and tools.
 | Tier | Name | Teaches | New ores | New hazard | Contract |
 | 0 | Landfall | Hand mining, smelting, the first conveyor | Ferrite, cuprite, rubble | None | Three hand-ins at the pod |
-| 1 | Foothold | Drills, power, two-input parts, shipping | Coal | Storms | 1,000 field braces |
+| 1 | Foothold | Drills, power, two-input parts, shipping | Cinderite | Storms | 1,000 field braces |
 | 2 | Steelworks | Alloys, longer chains, digging to 60 m | Quartz | Quakes | 2,000 relay units |
 | 3 | Deep cut | Three-input parts, vertical logistics, deep power | Titanite | Heat | 3,000 emitter housings |
 | 4 | Fault line | Prospecting faults, precision hand mining | Osmite, Shearite | Anomalies | 4,000 field emitters |
@@ -243,7 +243,7 @@ The campaign targets about 36 hours. Comparable games run far longer, and pacing
 **Minutes.** A work order paid, a new machine placed.
 **An hour or so.** A launch. Strain drops and the sky calms.
 **Several hours.** A contract done. A new tier, a new depth, a visible change to the Lattice.
-**Each tier removes a chore from the one before.** Drills end bulk hand mining. Crawlers end moving drills. Masts and piles end resetting machines. Geothermal ends hauling coal. The player’s time moves to the next interesting problem and the hand tool stays for the jobs only it can do.
+**Each tier removes a chore from the one before.** Drills end bulk hand mining. Crawlers end moving drills. Masts and piles end resetting machines. Geothermal ends hauling cinderite. The player’s time moves to the next interesting problem and the hand tool stays for the jobs only it can do.
 
 ## What comparable games taught us
 Each decision above traces to something another game got right or wrong. Sources were read on 20 December 2026.
@@ -279,3 +279,14 @@ Does hand mining at 2 m³ a minute feel good, or slow?
 Is setting a drill against a face a satisfying step, or a chore?
 Can the terrain keep up on a GTX 1060 while several drills remove volume at once?
 **Kept out of the prototype:** quakes, heat, Strain, ejecta, everything from Tier 2 up, the story, and co-op. The simulation stays separate from visuals so co-op can come later.
+
+## The burner opening (added 2026-12-21)
+
+Steve asked for more hand mining, smelting and power management at the start, and floated a yellow-green ore that machines burn. The alpha now opens with a burner phase, in the manner of Factorio's stone furnaces and burner drills and Stationeers' solid fuel generator.
+
+- **One fuel ore, cinderite, in place of coal.** A second fuel ore next to coal would be two things doing one job. Cinderite is a yellow-green crystal, so it reads at a glance against orange ferrite and teal cuprite, which a black coal seam would not now that ore shows as crystals. It grows at the surface, within 20 m of the landing site, so fuel is part of the game from the first minute.
+- **Smelters burn cinderite, not grid power.** One cinderite smelts four. A smelt takes 4 seconds. A smelter with ore and no fuel says so and waits.
+- **The lander gives 2 kW.** A fabricator wants 5 kW, so on the lander alone it runs at 40%.
+- **The burner generator is the first power.** It costs raw ore and rock, needs no work order, gives 10 kW and burns one cinderite every 20 seconds, only while something on the grid wants power.
+- **The first delivery is 100 plate and 100 wire.** That is 200 ore to dig and smelt, 50 cinderite for the smelters and about 40 for a generator: around 25 minutes of hand work with two or three smelters. Solar and drill rigs then take the chore away, as "each tier removes a chore from the one before" asks.
+- All three starting ores have a surface vein within 20 m of the landing site, each in a different direction.

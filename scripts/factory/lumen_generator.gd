@@ -8,11 +8,28 @@ const SECONDS_PER_CELL := 120.0
 const CAP := 20
 
 var fuel := 0
+
+
+func fuel_id() -> StringName:
+	return &"lumen_cell"
+
+
+func output_kw() -> float:
+	return OUTPUT_KW
+
+
+func seconds_per_fuel() -> float:
+	return SECONDS_PER_CELL
+
+
+func title() -> String:
+	return "Lumen generator"
+
 var burn := 0.0  # seconds left on the current cell
 
 
 func accept(it: StringName, _from: Vector2i) -> bool:
-	if it != &"lumen_cell" or fuel >= CAP:
+	if it != fuel_id() or fuel >= CAP:
 		return false
 	fuel += 1
 	return true
@@ -21,33 +38,33 @@ func accept(it: StringName, _from: Vector2i) -> bool:
 func tick(dt: float) -> void:
 	if burn <= 0.0 and fuel > 0 and factory.power_wanted > 0.0:
 		fuel -= 1
-		burn = SECONDS_PER_CELL
+		burn = seconds_per_fuel()
 	if burn > 0.0:
 		# Burns slower when the grid needs less.
 		burn -= dt * clampf(factory.generator_load, 0.15, 1.0)
 	spinning = burn > 0.0
-	status = "%s   cells %d   %d s left on this one" % ["Running" if spinning else "Idle", fuel, int(maxf(burn, 0.0))]
+	status = "%s   fuel %d   %d s left on this one" % ["Running" if spinning else ("Idle" if fuel > 0 else "Out of fuel"), fuel, int(maxf(burn, 0.0))]
 
 
 func power_supply() -> float:
-	return OUTPUT_KW if burn > 0.0 else 0.0
+	return output_kw() if burn > 0.0 else 0.0
 
 
 func interact() -> String:
-	var n := mini(CAP - fuel, GameState.count(&"lumen_cell"))
+	var n := mini(CAP - fuel, GameState.count(fuel_id()))
 	if n <= 0:
-		return "No lumen cells to load" if fuel < CAP else "The generator is full"
-	GameState.remove_item(&"lumen_cell", n)
+		return ("No %s to load" % Db.item_name(fuel_id()).to_lower()) if fuel < CAP else "The generator is full"
+	GameState.remove_item(fuel_id(), n)
 	fuel += n
-	return "Loaded %d lumen cells" % n
+	return "Loaded %d %s" % [n, Db.item_name(fuel_id()).to_lower()]
 
 
 func describe() -> String:
-	return "Lumen generator  %d kW\n%s\n[E] load lumen cells" % [int(OUTPUT_KW), status]
+	return "%s  %d kW\n%s\n[E] load %s" % [title(), int(output_kw()), status, Db.item_name(fuel_id()).to_lower()]
 
 
 func held_items() -> Dictionary:
-	return {&"lumen_cell": fuel} if fuel > 0 else {}
+	return {fuel_id(): fuel} if fuel > 0 else {}
 
 
 func save_state() -> Dictionary:

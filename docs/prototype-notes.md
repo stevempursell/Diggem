@@ -10,7 +10,7 @@ The hand drill grinds into rock; coloured bands in the rock are ore, and what yo
 
 **Work orders** unlock machines, as in the design doc. Pick a machine in the build menu, stand by the lander and press U to pay its order in parts; after that it costs only its build price. The smelter, fabricator, conveyors, hopper, splitter and launch pad need no order.
 
-Machines share one site power grid. The lander gives 6 kW, enough to limp along. Solar arrays add power by day, batteries carry the site through the night, and from tier 2 lumen generators burn lumen cells for steady power. Drill rigs, smelters and assemblers slow down in proportion when the grid is short.
+Machines share one site power grid. The lander gives 2 kW, which runs a fabricator at a crawl. Smelters burn cinderite, a yellow-green fuel ore, instead of grid power (one piece smelts four). A burner generator, built from raw ore, burns cinderite for 10 kW and is the first real power. Solar arrays add power by day, batteries carry the site through the night, and from tier 2 lumen generators burn lumen cells for steady power. Drill rigs, smelters and assemblers slow down in proportion when the grid is short.
 
 A day lasts 15 minutes. Nights are dark and lit violet by the black hole; your headlamp comes on by itself and F toggles it. Lattice Control, the only voice in the game, talks to you over the radio when you land, after each launch and when things get bad.
 
@@ -41,13 +41,13 @@ Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 
 | What is the survival pressure? | Suit power, used by the jetpack and the drill, recharged at the lander, or near a charged battery, which pays for it from its store. Ion storms drain it in the open. Empty power means no jetpack and a slow drill, never death. Night is dark but harmless. | Matches "environmental hostility only, no fail state". Storms make digging in the natural shelter, which ties hazard back to mining. |
 | What are tidal quakes? | A shake and a fissure in open ground near the player, never within 9 m of a machine or near the lander. | The pitch's "the black hole pulls on the planet" made concrete. It is a gift more than a threat: a free look at deep ore, which pulls the player away from home. |
 | How fast does the hand drill dig? | Mk1 grinds 10 m³ a minute, doubling per mark; a drill rig cuts 5 m³ a minute and works one face for about 20 minutes; smelters and fabricators take 30 items a minute, assemblers make 10. | The design doc's rates, except the hand drill, which the doc puts at 2 m³ a minute. The balance check suggested 10 so hand mining stays useful while rigs carry the bulk. It is `rate_m3_per_min` in `data/tools/*.tres`, the first number to tune after playing. |
-| How do tiers grow? | Four authored contracts (30 plate and 30 wire; 150 field braces; 300 braces and 300 wire; 150 relay units and 150 braces), about 3 hours in all, then the last repeats at 1.5x each time. Rockets carry 250 items, so later contracts take several launches. Each tier adds 100 pack space and 20 suit power. | The design doc's chain and rates, scaled to an alpha session by the balance check. Contracts sized so drill rigs and belts are needed, not optional. |
+| How do tiers grow? | Four authored contracts (100 plate and 100 wire, a hand-mined burner phase of about 25 minutes; 150 field braces; 300 braces and 300 wire; 150 relay units and 150 braces), about 3 hours in all, then the last repeats at 1.5x each time. Rockets carry 250 items, so later contracts take several launches. Each tier adds 100 pack space and 20 suit power. | The design doc's chain and rates, scaled to an alpha session by the balance check. Contracts sized so drill rigs and belts are needed, not optional. |
 | How are machines unlocked? | Work orders paid in parts at the lander, opening by tier. | From the design doc (Satisfactory's milestones paid at the hub, without its separate research). Paying at the lander gives the landing site a reason to stay home base. |
 | Ore names and ratios | Ferrite (iron) and cuprite (copper) smelt 1 to 1 into ingots; plate is 3 ingots to 2, wire 1 ingot to 2. Lumenite stands in for the doc's coal as the fuel ore. | Clean whole ratios, per the doc's cost rules. The save keeps cuprite's old internal id. |
 | How do you see progress? | One containment station per tier joins the ring around the black hole, and the hole's size follows Strain. | The sky is the score, as the pitch asks. |
 | What happens if you fall behind? | Strain rises, storms and quakes come more often and ejecta land more often. No fail screen. | From the design doc: a rougher planet, never a lost game, and more to recover with. |
 | What comes out of the Hollow? | Ore falls (62%) and supply pods (38%). The doc's third type, the timed Shearite anomaly, waits until Shearite is in the game. Sizes are scaled to the alpha's smaller deliveries. | Steve's idea, worked out in the design doc. A reason to leave the base, never a supply line. |
-| How does a new player learn? | A single "Next" card, twelve steps, each checked against the game state. | Minecraft's advancements, trimmed to one visible line so it guides without nagging. |
+| How does a new player learn? | A single "Next" card, about twenty steps, each checked against the game state. | Minecraft's advancements, trimmed to one visible line so it guides without nagging. |
 | How is it saved? | Terrain edits go into an SQLite file through Voxel Tools' own stream, so only changed blocks are stored. Everything else is one JSON file. One slot. | The planet regenerates from its seed, so a save stays small however far you roam. |
 | Where does sound come from? | Every sound and the ambient music are synthesised in code at start-up (`scripts/audio/sfx.gd`). | No licensing or sourcing for the alpha. Each sound can be swapped for a recording by name later. |
 | Pack size | 400 items at the start, +100 per tier. | Big enough not to nag, small enough that hoppers and conveyors start to matter. |
@@ -77,6 +77,10 @@ Controls: WASD, Shift, Space (hold in the air to jetpack), 1 drill, 2 grader, 3 
 - A map. The compass marks the lander, pads, the latest fissure and ejecta.
 - The rest of the design doc: coal, quartz, titanite, osmite and Shearite, glass and circuits, the foundry and steel, the crusher and aggregate, Shearite anomalies, heat below 60 m, grounding masts and bracing piles, and the Keystone.
 - Co-op. The simulation is kept in plain classes apart from the visuals so it can be added later.
+
+## Ore look
+
+Steve, 2026-12-20: no banded or painted ore colours on the rock, and no carved relief pattern on it either. Ore shows only as crystal clusters (`scripts/world/ore_crystals.gd`). Ferrite is orange, cuprite teal, cinderite yellow-green, lumenite violet. Changing the terrain generator or an ore's numbers moves ore and ground in existing saves.
 
 ## Names in dialogue
 
