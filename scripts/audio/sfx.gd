@@ -22,6 +22,7 @@ func _ready() -> void:
 		add_child(p)
 		_pool.append(p)
 	_build_all()
+	_load_recorded()
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	add_child(_music)
@@ -127,6 +128,26 @@ func _build_all() -> void:
 	streams["step2"] = _to_stream(_step(), false)
 	streams["radio"] = _to_stream(_radio(), false)
 	streams["scan"] = _to_stream(_scan(), false)
+
+
+## Recorded sounds in assets/audio (cut by tools/audio/import_sfx.py) take
+## the place of the synthesised ones with the same name. Anything named
+## ..._loop repeats. The drill, rock and footsteps stay synthesised: the
+## library has nothing close to a drill in rock.
+const RECORDED := "res://assets/audio"
+
+
+func _load_recorded() -> void:
+	for file in ResourceLoader.list_directory(RECORDED):
+		if not file.ends_with(".ogg"):
+			continue
+		var s = load(RECORDED.path_join(file))
+		if s == null:
+			continue
+		var name := file.get_basename()
+		if s is AudioStreamOggVorbis:
+			s.loop = name.ends_with("_loop")
+		streams[name] = s
 
 
 func _to_stream(data: PackedFloat32Array, loop: bool) -> AudioStreamWAV:

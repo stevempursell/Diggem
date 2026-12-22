@@ -202,7 +202,7 @@ func _land(d: Dictionary) -> void:
 		(n.get_child(0) as Node3D).visible = false
 		(n.get_child(1) as CPUParticles3D).emitting = false
 	var near := player.global_position.distance_to(d.pos)
-	Sfx.play("quake", lerpf(-2.0, -24.0, clampf(near / 600.0, 0.0, 1.0)), 1.3)
+	Sfx.play("impact", lerpf(-2.0, -24.0, clampf(near / 600.0, 0.0, 1.0)), randf_range(0.9, 1.1))
 	if near < SHOW_RANGE:
 		_build(d)
 

@@ -40,13 +40,22 @@ var storm := {
 
 
 var _wind_snd: AudioStreamPlayer
+## A light breeze in calm weather, fading as a storm's roar comes in.
+var _breeze: AudioStreamPlayer
 
 
 func _ready() -> void:
 	_wind_snd = AudioStreamPlayer.new()
-	_wind_snd.stream = Sfx.streams.get("wind_loop")
+	_wind_snd.stream = Sfx.streams.get("storm_loop", Sfx.streams.get("wind_loop"))
 	_wind_snd.bus = "SFX"
 	add_child(_wind_snd)
+	_breeze = AudioStreamPlayer.new()
+	_breeze.stream = Sfx.streams.get("wind_loop")
+	_breeze.bus = "SFX"
+	_breeze.volume_db = -24.0
+	add_child(_breeze)
+	if DisplayServer.get_name() != "headless":
+		_breeze.play()
 	_bolt_mat = StandardMaterial3D.new()
 	_bolt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_bolt_mat.albedo_color = Color(2.2, 1.8, 3.2)
@@ -152,6 +161,7 @@ func _apply_look(delta: float) -> void:
 		_wind_snd.play()
 	elif t <= 0.02 and _wind_snd.playing:
 		_wind_snd.stop()
+	_breeze.volume_db = lerpf(-24.0, -44.0, clampf(t * 2.0, 0.0, 1.0))
 
 	var cam := get_viewport().get_camera_3d()
 	_funnel.visible = t > 0.01
@@ -186,6 +196,8 @@ func _make_funnel() -> void:
 ## A jagged bolt somewhere out on the horizon.
 func _strike() -> void:
 	Sfx.play("thunder", randf_range(-9.0, -3.0), randf_range(0.8, 1.15))
+	# The bolt's own crack, before the rumble rolls in.
+	Sfx.play("arc", randf_range(-14.0, -8.0), randf_range(0.7, 1.0))
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return

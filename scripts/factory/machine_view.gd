@@ -404,6 +404,7 @@ var _build_spark := 0.0
 
 ## Plays the build-in: the machine fills in from the ground up behind a glowing line.
 func play_build() -> void:
+	Sfx.play_at("print", global_position, get_parent(), -8.0, randf_range(0.9, 1.1))
 	_start_build(1.0)
 	_build_t = 0.0
 
@@ -511,7 +512,7 @@ func _update_drop(delta: float) -> void:
 
 
 func _land() -> void:
-	Sfx.play_at("place", global_position, get_parent(), 2.0, 0.62)
+	Sfx.play_at("land", global_position, get_parent(), -2.0, randf_range(0.9, 1.1))
 	Effects.dust_ring(get_parent(), global_position, Vector2(machine.def.footprint) * Factory.CELL * 0.5)
 
 
