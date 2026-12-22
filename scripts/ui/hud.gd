@@ -217,7 +217,14 @@ a contract adds a containment station and opens the next tier.
 Ion storms drain suit power in the open: get under rock or to the lander.
 Smelters and the burner generator burn cinderite, the green ore.
 Machines share the site's power: solar by day, batteries for the night,
-lumen generators once you reach tier 2."""
+lumen generators once you reach tier 2.
+
+CONTROLLER (Steam Deck or any Xbox-style pad)
+Left stick move, click to sprint     Right stick look, click headlamp
+A jump, hold to jetpack     RT drill / place     LT grader cut / take down
+X use     Y rotate or switch     B empty rubble     View pay a work order
+D-pad: left drill, up grader, right build, down scan
+LB / RB pick a machine to build     Menu pause"""
 
 
 const COMPASS_W := 560.0
@@ -448,6 +455,7 @@ func _update_tally(delta: float) -> void:
 
 
 func _on_message(text: String) -> void:
+	text = Pad.keys(text)
 	Sfx.play("message", -14.0)
 	var row := CenterContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -551,7 +559,7 @@ func _process(_delta: float) -> void:
 		_grid_label.text = "SITE POWER %d / %d kW%s" % [int(round(supplied)), int(round(wanted)), batt]
 		_grid_bar.value = factory.power_ratio
 	if objectives:
-		_goal.text = objectives.current()
+		_goal.text = Pad.keys(objectives.current())
 	var open_req := GameState.current_request()
 	_request.visible = open_req != null and GameState._request_announced == open_req.id
 	if _request.visible:
@@ -572,9 +580,9 @@ func _process(_delta: float) -> void:
 	_pack.text = "\n".join(lines)
 
 	if player:
-		_aim.text = player.aim_info
+		_aim.text = Pad.keys(player.aim_info)
 		_aim.visible = player.aim_info != ""
-		_hint.text = player.tool_hint
+		_hint.text = Pad.keys(player.tool_hint)
 		for i in _slots.size():
 			var on := i == int(player.tool)
 			_slots[i].add_theme_stylebox_override("panel", _style(ACCENT if on else PANEL_EDGE, PANEL_BG if on else Color(PANEL_BG, 0.5)))

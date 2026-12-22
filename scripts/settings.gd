@@ -12,6 +12,9 @@ var music_volume := 0.5
 var view_distance := 160
 var fullscreen := false
 var fov := 78.0
+## Controller look speed, and whether the pad rumbles.
+var pad_sensitivity := 1.0
+var rumble := true
 ## Dev: multiplies the hand drill's dig rate. Set it in user://settings.cfg
 ## under [dev] drill_speed, or for one run with --drillspeed=N.
 var dev_drill_speed := 1.0
@@ -46,6 +49,11 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	var c := ConfigFile.new()
+	if c.load(FILE) != OK and is_steam_deck():
+		# First run on a Steam Deck: fill the screen and keep the view a bit
+		# shorter, since its GPU is a fraction of a desktop card.
+		fullscreen = true
+		view_distance = 128
 	if c.load(FILE) == OK:
 		mouse_sensitivity = c.get_value("input", "mouse_sensitivity", mouse_sensitivity)
 		invert_y = c.get_value("input", "invert_y", invert_y)
@@ -54,8 +62,15 @@ func _ready() -> void:
 		view_distance = c.get_value("video", "view_distance", view_distance)
 		fullscreen = c.get_value("video", "fullscreen", fullscreen)
 		fov = c.get_value("video", "fov", fov)
+		pad_sensitivity = c.get_value("input", "pad_sensitivity", pad_sensitivity)
+		rumble = c.get_value("input", "rumble", rumble)
 		dev_drill_speed = c.get_value("dev", "drill_speed", dev_drill_speed)
 	apply()
+
+
+## Steam sets SteamDeck=1 for games it starts on a Deck.
+static func is_steam_deck() -> bool:
+	return OS.get_environment("SteamDeck") == "1"
 
 
 func apply() -> void:
@@ -82,5 +97,7 @@ func save() -> void:
 	c.set_value("video", "view_distance", view_distance)
 	c.set_value("video", "fullscreen", fullscreen)
 	c.set_value("video", "fov", fov)
+	c.set_value("input", "pad_sensitivity", pad_sensitivity)
+	c.set_value("input", "rumble", rumble)
 	c.set_value("dev", "drill_speed", dev_drill_speed)
 	c.save(FILE)

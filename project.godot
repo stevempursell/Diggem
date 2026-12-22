@@ -20,6 +20,7 @@ Db="*res://scripts/db.gd"
 GameState="*res://scripts/game_state.gd"
 Settings="*res://scripts/settings.gd"
 Sfx="*res://scripts/audio/sfx.gd"
+Pad="*res://scripts/pad.gd"
 
 [display]
 

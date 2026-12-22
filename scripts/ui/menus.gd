@@ -49,6 +49,21 @@ func _open(c: Control) -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(c)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# Put focus on the first button so a controller or the arrow keys can
+	# drive the menu straight away.
+	_focus_first.call_deferred(c)
+
+
+func _focus_first(n: Node) -> void:
+	if not is_instance_valid(n):
+		return
+	var stack: Array[Node] = [n]
+	while not stack.is_empty():
+		var x: Node = stack.pop_front()
+		if x is Button or x is Range:
+			(x as Control).grab_focus()
+			return
+		stack.append_array(x.get_children())
 
 
 # ---------------------------------------------------------------------------
@@ -140,7 +155,9 @@ func show_settings(back: Callable) -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	p.add_child(grid)
 	_slider(grid, "Mouse sensitivity", 0.2, 3.0, 0.05, Settings.mouse_sensitivity, func(v): Settings.mouse_sensitivity = v)
-	_check(grid, "Invert mouse Y", Settings.invert_y, func(v): Settings.invert_y = v)
+	_check(grid, "Invert look Y", Settings.invert_y, func(v): Settings.invert_y = v)
+	_slider(grid, "Controller look speed", 0.3, 2.5, 0.05, Settings.pad_sensitivity, func(v): Settings.pad_sensitivity = v)
+	_check(grid, "Controller rumble", Settings.rumble, func(v): Settings.rumble = v)
 	_slider(grid, "Field of view", 60.0, 100.0, 1.0, Settings.fov, func(v): Settings.fov = v)
 	_slider(grid, "View distance (m)", 96.0, 256.0, 16.0, Settings.view_distance, func(v): Settings.view_distance = int(v))
 	_slider(grid, "Master volume", 0.0, 1.0, 0.05, Settings.master_volume, func(v): Settings.master_volume = v)
@@ -263,7 +280,7 @@ func _make_theme() -> Theme:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if in_game and is_open() and event.is_action_pressed("pause"):
+	if in_game and is_open() and (event.is_action_pressed("pause") or (event is InputEventJoypadButton and event.is_action_pressed("ui_cancel"))):
 		close()
 		resumed.emit()
 		get_viewport().set_input_as_handled()

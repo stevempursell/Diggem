@@ -200,6 +200,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				MOUSE_BUTTON_RIGHT: _try_remove()
 				MOUSE_BUTTON_WHEEL_UP: _cycle_build(-1)
 				MOUSE_BUTTON_WHEEL_DOWN: _cycle_build(1)
+	elif event.is_action_pressed("next_piece") and tool == Tool.BUILD:
+		_cycle_build(1)
+	elif event.is_action_pressed("prev_piece") and tool == Tool.BUILD:
+		_cycle_build(-1)
 	elif event.is_action_pressed("scan") and scanner:
 		if not scanner.ping():
 			Sfx.play("deny", -10.0)
@@ -256,9 +260,31 @@ func _cycle_build(step: int) -> void:
 	build_index = wrapi(build_index + step, 0, Db.machines.size())
 
 
+## True when the view is under the player's control: the mouse is
+## captured, or they are playing on a controller.
+func _aiming() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Pad.using_pad
+
+
+func _pad_input(delta: float) -> void:
+	var lk := Pad.look(delta) * Settings.pad_sensitivity
+	if lk != Vector2.ZERO:
+		rotation.y -= lk.x
+		_pitch = clampf(_pitch - lk.y * (-1.0 if Settings.invert_y else 1.0), -1.5, 1.5)
+		camera.rotation.x = _pitch
+	# Triggers are axes, so placing on a pad goes by the action's edge here;
+	# the mouse places from its click event in _unhandled_input.
+	if Pad.using_pad and tool == Tool.BUILD:
+		if Input.is_action_just_pressed("primary"):
+			_try_place()
+		elif Input.is_action_just_pressed("secondary"):
+			_try_remove()
+
+
 func _physics_process(delta: float) -> void:
 	if frozen:
 		return
+	_pad_input(delta)
 	_move(delta)
 	_suit(delta)
 	var hit := _aim()
@@ -424,9 +450,10 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	var t := GameState.hand_tool()
 	tool_hint = "%s   [LMB] drill   [Q] scan   [G] empty rubble" % t.display_name
 	_bite_timer -= delta
-	if not auto_fire and (not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED):
+	if not auto_fire and (not Input.is_action_pressed("primary") or not _aiming()):
 		return
 	_vm_kick = 1.0
+	Pad.rumble(0.12, 0.0, 0.08)
 	var ej = _ejecta_from(hit)
 	if ej != null:
 		if ej.kind == "ore" and _bite_timer <= 0.0 and camera.global_position.distance_to(hit.position) < t.reach + 1.0:
@@ -500,8 +527,8 @@ func _collect(got: Dictionary) -> void:
 func _use_grader(delta: float, hit: Dictionary) -> void:
 	tool_hint = "Grader   [LMB] level at this height   [RMB] cut one step lower   uses rock to fill"
 	_grade_timer -= delta
-	var held_l := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	var held_r := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var held_l := Input.is_action_pressed("primary")
+	var held_r := Input.is_action_pressed("secondary")
 	if not held_l and not held_r:
 		_grade_level = null
 	if hit.is_empty() or _machine_from(hit) != null:
@@ -511,7 +538,7 @@ func _use_grader(delta: float, hit: Dictionary) -> void:
 	var level: int = _grade_level if _grade_level != null else roundi(hit.position.y) - (1 if held_r else 0)
 	_grade_marker.visible = true
 	_grade_marker.global_position = Vector3((cell.x + 0.5) * Factory.CELL, level - 0.45, (cell.y + 0.5) * Factory.CELL)
-	if not (held_l or held_r) or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not (held_l or held_r) or not _aiming():
 		return
 	_vm_kick = 0.6
 	if _grade_level == null:

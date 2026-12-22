@@ -32,6 +32,7 @@ extends Node3D
 ##   --launch=SEC       load the pad with the delivery after SEC seconds, so it launches
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
+##   --padtest          headless: drive look, drill, tools and building with simulated controller input
 ##   --uitest           headless: title, new game, pause, quit to title, continue
 ##   --autotest         headless check of digging and the factory; prints results
 ##   --savetest=write|check   headless save round trip in its own slot (run write, then check)
@@ -112,7 +113,7 @@ func _ready() -> void:
 		_start("continue")
 	elif _args.has("play"):
 		_start("new")
-	elif _args.has("autotest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip") or _args.has("digbench"):
+	elif _args.has("autotest") or _args.has("padtest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip") or _args.has("digbench"):
 		_start("memory")
 	else:
 		menus.show_title()
@@ -367,6 +368,8 @@ func _on_world_ready() -> void:
 		save_now(true)
 	if _args.has("uitest"):
 		_uitest()
+	elif _args.has("padtest"):
+		_padtest()
 	elif _args.has("savetest"):
 		_savetest()
 	elif _args.has("autotest"):
@@ -974,6 +977,69 @@ func _fps_log(delta: float) -> void:
 		print("FPS min %d avg %d on %s" % [lo, _fps_samples.reduce(func(a, b): return a + b, 0.0) / maxf(1, _fps_samples.size()),
 			RenderingServer.get_video_adapter_name()])
 		get_tree().quit()
+
+
+func _pad_axis(axis: JoyAxis, v: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = v
+	Input.parse_input_event(e)
+
+
+func _pad_button(b: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+
+
+## Drives the player with fake controller events: look with the right
+## stick, drill with RT, switch tools on the D-pad, pick and place a machine.
+func _padtest() -> void:
+	await get_tree().physics_frame
+	var ok := true
+	player.frozen = false
+	await _pad_button(JOY_BUTTON_DPAD_LEFT)
+	print("pad mode: ", Pad.using_pad)
+	ok = ok and Pad.using_pad and Pad.keys("[LMB] drill") == "[RT] drill"
+	var yaw := player.rotation.y
+	_pad_axis(JOY_AXIS_RIGHT_X, 1.0)
+	await get_tree().create_timer(0.4).timeout
+	_pad_axis(JOY_AXIS_RIGHT_X, 0.0)
+	print("look turned %.2f rad" % (yaw - player.rotation.y))
+	ok = ok and yaw - player.rotation.y > 0.3
+	# Face the ground close by and drill with the right trigger.
+	player.look_at_angles(player.rotation.y, -1.2)
+	var dug := GameState.terrain_consumed
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	await get_tree().create_timer(1.5).timeout
+	_pad_axis(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	print("drilled %.2f m3" % (GameState.terrain_consumed - dug))
+	ok = ok and GameState.terrain_consumed > dug
+	await _pad_button(JOY_BUTTON_DPAD_UP)
+	ok = ok and player.tool == player.Tool.GRADER
+	await _pad_button(JOY_BUTTON_DPAD_RIGHT)
+	ok = ok and player.tool == player.Tool.BUILD
+	var piece = player.build_index
+	await _pad_button(JOY_BUTTON_RIGHT_SHOULDER)
+	print("tool %d, piece %s -> %s" % [player.tool, piece, player.build_index])
+	ok = ok and player.build_index != piece
+	await _pad_button(JOY_BUTTON_START)
+	print("pause from Menu button: ", menus.is_open())
+	ok = ok and menus.is_open()
+	var k := InputEventKey.new()
+	k.keycode = KEY_W
+	k.pressed = true
+	Input.parse_input_event(k)
+	for i in 3:
+		await get_tree().process_frame
+	print("back to keyboard: ", not Pad.using_pad)
+	ok = ok and not Pad.using_pad
+	print("PADTEST ", "PASSED" if ok else "FAILED")
+	get_tree().quit(0 if ok else 1)
 
 
 func _uitest() -> void:
