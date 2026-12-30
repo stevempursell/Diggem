@@ -15,6 +15,10 @@ var fov := 78.0
 ## Controller look speed, and whether the pad rumbles.
 var pad_sensitivity := 1.0
 var rumble := true
+## Light shafts and haze you can see the sun through, and a soft blur on
+## the far distance. Both cost frame rate, so both can be turned off.
+var volumetric_fog := true
+var depth_of_field := true
 ## Dev: multiplies the hand drill's dig rate. Set it in user://settings.cfg
 ## under [dev] drill_speed, or for one run with --drillspeed=N.
 var dev_drill_speed := 1.0
@@ -54,6 +58,8 @@ func _ready() -> void:
 		# shorter, since its GPU is a fraction of a desktop card.
 		fullscreen = true
 		view_distance = 128
+		volumetric_fog = false
+		depth_of_field = false
 	if c.load(FILE) == OK:
 		mouse_sensitivity = c.get_value("input", "mouse_sensitivity", mouse_sensitivity)
 		invert_y = c.get_value("input", "invert_y", invert_y)
@@ -64,6 +70,8 @@ func _ready() -> void:
 		fov = c.get_value("video", "fov", fov)
 		pad_sensitivity = c.get_value("input", "pad_sensitivity", pad_sensitivity)
 		rumble = c.get_value("input", "rumble", rumble)
+		volumetric_fog = c.get_value("video", "volumetric_fog", volumetric_fog)
+		depth_of_field = c.get_value("video", "depth_of_field", depth_of_field)
 		dev_drill_speed = c.get_value("dev", "drill_speed", dev_drill_speed)
 	apply()
 
@@ -99,5 +107,7 @@ func save() -> void:
 	c.set_value("video", "fov", fov)
 	c.set_value("input", "pad_sensitivity", pad_sensitivity)
 	c.set_value("input", "rumble", rumble)
+	c.set_value("video", "volumetric_fog", volumetric_fog)
+	c.set_value("video", "depth_of_field", depth_of_field)
 	c.set_value("dev", "drill_speed", dev_drill_speed)
 	c.save(FILE)

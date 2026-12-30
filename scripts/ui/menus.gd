@@ -163,6 +163,8 @@ func show_settings(back: Callable) -> void:
 	_slider(grid, "Master volume", 0.0, 1.0, 0.05, Settings.master_volume, func(v): Settings.master_volume = v)
 	_slider(grid, "Music volume", 0.0, 1.0, 0.05, Settings.music_volume, func(v): Settings.music_volume = v)
 	_check(grid, "Fullscreen", Settings.fullscreen, func(v): Settings.fullscreen = v)
+	_check(grid, "Volumetric fog", Settings.volumetric_fog, func(v): Settings.volumetric_fog = v)
+	_check(grid, "Distance blur", Settings.depth_of_field, func(v): Settings.depth_of_field = v)
 	_button(p, "Back", func(): Settings.save(); back.call())
 
 

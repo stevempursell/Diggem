@@ -70,9 +70,29 @@ func _make_environment() -> void:
 	env.adjustment_contrast = 1.06
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.12
+	# Volumetric haze: thin, lit by the sun so shafts of light fall past the
+	# canyon walls and through dust, tinted like the distance fog.
+	env.volumetric_fog_density = VOL_FOG_DENSITY
+	env.volumetric_fog_albedo = calm.fog
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_length = 80.0
+	env.volumetric_fog_detail_spread = 2.0
+	env.volumetric_fog_ambient_inject = 0.25
+	env.volumetric_fog_sky_affect = 0.0
+	env.volumetric_fog_temporal_reprojection_enabled = true
 	var we := WorldEnvironment.new()
 	we.environment = env
+	# A soft blur on the far distance only (never near, so the hands and
+	# what you're working on stay sharp).
+	cam_attr = CameraAttributesPractical.new()
+	cam_attr.dof_blur_far_distance = 90.0
+	cam_attr.dof_blur_far_transition = 120.0
+	cam_attr.dof_blur_amount = 0.05
+	we.camera_attributes = cam_attr
+	RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_LOW, true)
 	add_child(we)
+	_apply_video()
+	Settings.changed.connect(_apply_video)
 
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -88,6 +108,15 @@ func _make_environment() -> void:
 	sun.shadow_blur = 1.5
 	sun.shadow_normal_bias = 1.2
 	add_child(sun)
+
+
+const VOL_FOG_DENSITY := 0.006
+var cam_attr: CameraAttributesPractical
+
+
+func _apply_video() -> void:
+	env.volumetric_fog_enabled = Settings.volumetric_fog
+	cam_attr.dof_blur_far_enabled = Settings.depth_of_field
 
 
 func _unshaded(color: Color, emission := 0.0) -> StandardMaterial3D:

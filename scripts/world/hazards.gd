@@ -143,6 +143,8 @@ func _apply_look(delta: float) -> void:
 	sky.sky_mat.set_storm(t)
 	sky.env.fog_light_color = (sky.calm.fog as Color).lerp(storm.fog, t)
 	sky.env.fog_density = lerpf(sky.calm.fog_density, storm.fog_density, t)
+	sky.env.volumetric_fog_albedo = sky.env.fog_light_color
+	sky.env.volumetric_fog_density = sky.VOL_FOG_DENSITY * lerpf(1.0, 3.0, t)
 
 	# Lightning
 	_flash = move_toward(_flash, 0.0, delta * 6.0)
