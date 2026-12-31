@@ -28,7 +28,7 @@ func title() -> String:
 var burn := 0.0  # seconds left on the current cell
 
 
-func accept(it: StringName, _from: Vector2i) -> bool:
+func accept(it: StringName, _from: Vector3i) -> bool:
 	if it != fuel_id() or fuel >= CAP:
 		return false
 	fuel += 1

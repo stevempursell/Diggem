@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MachineDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/machine_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"frame"
+display_name = "Frame"
+description = "A steel frame that bolts onto any rock face. Machines mount in it, and belts in frames can turn to carry straight up, so a line can climb a quarry wall. Stays put even if the rock around it is dug away."
+kind = &"frame"
+footprint = Vector2i(1, 1)
+cost = { &"iron_rod": 2, &"ferrite_plate": 1 }
+unlock_tier = 0
+hotkey_order = 13

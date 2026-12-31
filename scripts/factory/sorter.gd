@@ -12,7 +12,7 @@ func tick(dt: float) -> void:
 	if item == &"" or _timer > 0.0:
 		return
 	_timer = INTERVAL
-	var outs: Array[Vector2i] = []
+	var outs: Array[Vector3i] = []
 	if item == filter:
 		outs.append(front_cell())
 	else:

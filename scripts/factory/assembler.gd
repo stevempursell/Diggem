@@ -21,8 +21,8 @@ func _wants(it: StringName) -> bool:
 	return false
 
 
-func accept(it: StringName, from: Vector2i) -> bool:
-	if from == front_cell() or not _wants(it) or inputs.get(it, 0) >= INPUT_CAP:
+func accept(it: StringName, from: Vector3i) -> bool:
+	if faces(from, front_cell()) or not _wants(it) or inputs.get(it, 0) >= INPUT_CAP:
 		return false
 	_add(inputs, it, 1)
 	return true

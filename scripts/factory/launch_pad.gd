@@ -21,7 +21,7 @@ var returns: Array[StringName] = []
 const RETURNS_CAP := 60
 
 
-func accept(it: StringName, _from: Vector2i) -> bool:
+func accept(it: StringName, _from: Vector3i) -> bool:
 	if GameState.delivery_need(it) > 0:
 		# Wanted, but the rocket is away or full: hold the belt until it's back.
 		if state != State.LOADING or cargo >= CARGO_CAP:

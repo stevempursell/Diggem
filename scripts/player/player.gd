@@ -65,6 +65,9 @@ var _ghost_def: MachineDef
 var _ghost_ok := false
 var _ghost_origin := Vector2i.ZERO
 var _ghost_y := 0.0
+## Set when the ghost targets a frame slot: placing a frame there, or mounting
+## a machine in the frame. Null when placing on open ground.
+var _ghost_slot = null
 var _grade_marker: MeshInstance3D
 var _shelter_timer := 0.0
 var _jetting := false
@@ -217,7 +220,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("tool_build"):
 		_set_tool(Tool.BUILD)
 	elif event.is_action_pressed("rotate") and tool == Tool.BUILD:
-		build_dir = (build_dir + 1) % 4
+		# Belts can also turn to carry up or down (only in frames).
+		var turns := 6 if Db.machines[build_index].kind == &"conveyor" else 4
+		build_dir = (build_dir + 1) % turns
+		if build_dir == Machine.UP:
+			GameState.message.emit("Belt turned to carry straight up. Mount it in a frame")
+		elif build_dir == Machine.DOWN:
+			GameState.message.emit("Belt turned to carry straight down. Mount it in a frame")
 	elif event.is_action_pressed("rotate"):
 		var hit := _aim()
 		var m := _machine_from(hit)
@@ -287,7 +296,7 @@ func _physics_process(delta: float) -> void:
 	_pad_input(delta)
 	_move(delta)
 	_suit(delta)
-	var hit := _aim()
+	var hit := _aim(tool == Tool.BUILD)
 	_update_aim_info(hit)
 	match tool:
 		Tool.DRILL: _use_drill(delta, hit)
@@ -394,11 +403,14 @@ func _suit(delta: float) -> void:
 		_empty_warned = false
 
 
-func _aim() -> Dictionary:
+## What the player is looking at. With `frames`, the empty slots inside
+## frames count too (the build tool aims at them; the drill sees through).
+func _aim(frames := false) -> Dictionary:
 	var space := get_world_3d().direct_space_state
 	var from := camera.global_position
 	var to := from - camera.global_basis.z * 9.0
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | Factory.MACHINE_LAYER, [get_rid()])
+	var mask := 1 | Factory.MACHINE_LAYER | (Frames.AIM_LAYER if frames else 0)
+	var q := PhysicsRayQueryParameters3D.create(from, to, mask, [get_rid()])
 	return space.intersect_ray(q)
 
 
@@ -548,15 +560,15 @@ func _use_grader(delta: float, hit: Dictionary) -> void:
 	_grade_timer = GRADE_INTERVAL
 	var lo := Vector2i(cell.x * 2, cell.y * 2)
 	var f := factory
-	if f.machine_at(cell) != null or f.undermines(Vector3(lo.x + 1, _grade_level, lo.y + 1), 0.5):
+	if f.machine_in(cell) != null or f.undermines(Vector3(lo.x + 1, _grade_level, lo.y + 1), 0.5):
 		GameState.message.emit("Can't grade under something that's built.")
 		_grade_timer = 0.8
 		return
 	# The far edge voxels belong to the next cell: leave them if a machine stands there.
 	var hi := lo + Vector2i(2, 2)
-	if f.machine_at(cell + Vector2i(1, 0)) or f.machine_at(cell + Vector2i(1, 1)):
+	if f.machine_in(cell + Vector2i(1, 0)) or f.machine_in(cell + Vector2i(1, 1)):
 		hi.x -= 1
-	if f.machine_at(cell + Vector2i(0, 1)):
+	if f.machine_in(cell + Vector2i(0, 1)):
 		hi.y -= 1
 	var r := Digging.grade(vt, lo, hi, _grade_level, GameState.count(&"rock"))
 	_collect(r.got)
@@ -594,13 +606,42 @@ func _update_ghost(hit: Dictionary) -> void:
 		_ghost_ok = false
 		return
 	_ghost.visible = true
-	_ghost_origin = Factory.origin_for(def, hit.position)
-	var check := factory.check_placement(def, _ghost_origin, hit.position.y)
+	var check: Dictionary
+	var frame_slot = hit.collider.get_meta("frame_slot") if hit.collider and hit.collider.has_meta("frame_slot") else null
+	_ghost_slot = null
+	if def.kind == &"frame":
+		# Next to the frame you point at, or on the face of the rock.
+		var s: Vector3i
+		if frame_slot != null:
+			s = frame_slot + Vector3i(hit.normal.round())
+		else:
+			s = Frames.slot_of(hit.position + hit.normal * 0.9)
+		_ghost_slot = s
+		check = factory.frames.can_place(s)
+		if check.ok and not GameState.can_afford(def.cost):
+			check = {"ok": false, "reason": "Not enough materials"}
+		check["y"] = s.y * Factory.CELL
+		_ghost_origin = Vector2i(s.x, s.z)
+	elif frame_slot != null:
+		_ghost_slot = frame_slot
+		_ghost_origin = Vector2i(frame_slot.x, frame_slot.z)
+		check = factory.check_in_frame(def, frame_slot, build_dir)
+	else:
+		_ghost_origin = Factory.origin_for(def, hit.position)
+		check = factory.check_placement(def, _ghost_origin, hit.position.y)
+		if check.ok and build_dir >= Machine.UP:
+			check = {"ok": false, "y": check.y, "reason": "A belt only carries up or down in a frame. Press [R] to turn it flat"}
 	_ghost_ok = check.ok
 	_ghost_y = check.y
 	_ghost.global_position = Vector3((_ghost_origin.x + def.footprint.x * 0.5) * Factory.CELL, check.y,
 		(_ghost_origin.y + def.footprint.y * 0.5) * Factory.CELL)
-	_ghost.rotation.y = -build_dir * PI / 2.0 if def.footprint == Vector2i.ONE else 0.0
+	_ghost.rotation = Vector3.ZERO
+	if def.footprint == Vector2i.ONE and def.kind != &"frame":
+		if build_dir >= Machine.UP:
+			_ghost.rotation.x = PI / 2.0 if build_dir == Machine.UP else -PI / 2.0
+			_ghost.global_position.y += Factory.CELL * 0.5
+		else:
+			_ghost.rotation.y = -build_dir * PI / 2.0
 	Factory.set_ghost_color(_ghost, Color(0.3, 1.0, 0.5, 0.45) if check.ok else Color(1.0, 0.3, 0.25, 0.45))
 	if not check.ok:
 		tool_hint += "\n" + check.reason
@@ -614,6 +655,11 @@ func _try_place() -> void:
 		Sfx.play("deny", -8.0)
 		GameState.message.emit("Not enough materials for the %s" % _ghost_def.display_name.to_lower())
 		return
+	if _ghost_def.kind == &"frame":
+		factory.frames.place(_ghost_slot)
+		Sfx.play_at("place", Vector3(_ghost.global_position), get_parent())
+		GameState.stat("frames")
+		return
 	var placed := factory.place(_ghost_def, _ghost_origin, build_dir, _ghost_y)
 	if placed:
 		factory.views[placed].play_build()
@@ -621,7 +667,20 @@ func _try_place() -> void:
 
 
 func _try_remove() -> void:
-	var m := _machine_from(_aim())
+	var hit := _aim(true)
+	if not hit.is_empty() and hit.collider and hit.collider.has_meta("frame_slot"):
+		var why: String = factory.frames.remove(hit.collider.get_meta("frame_slot"))
+		if why != "":
+			Sfx.play("deny", -8.0)
+			GameState.message.emit(why)
+			return
+		var back: Dictionary = Db.machine(&"frame").cost
+		for id in back:
+			GameState.add_item(id, back[id])
+		Sfx.play_at("remove", hit.position, get_parent())
+		GameState.message.emit("Took down the frame")
+		return
+	var m := _machine_from(hit)
 	if m:
 		var need := factory.refund_count(m)
 		if need > GameState.pack_space():

@@ -24,7 +24,12 @@ var _held_mesh: MeshInstance3D
 
 func _ready() -> void:
 	position = machine.center()
-	rotation.y = -machine.dir * PI / 2.0
+	if machine.dir >= Machine.UP:
+		# A belt on a frame turned to carry up or down the slot.
+		position.y += Factory.CELL * 0.5
+		rotation.x = PI / 2.0 if machine.dir == Machine.UP else -PI / 2.0
+	else:
+		rotation.y = -machine.dir * PI / 2.0
 	var model: Node3D = machine.def.model.instantiate()
 	add_child(model)
 	_model = model

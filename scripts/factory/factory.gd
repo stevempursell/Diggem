@@ -4,9 +4,12 @@ extends Node3D
 ## Machines are simulation objects (Machine and subclasses) ticked at a fixed
 ## rate; each has a MachineView child node that only draws it.
 ##
-## The grid is 2 m cells on the horizontal; there is no fixed vertical grid.
-## A machine stands on the ground under it, so the ground has to be level
-## first: that is what the Grader tool is for.
+## The grid is 2 m cells. On open ground a machine stands on the ground under
+## it, so the ground has to be level first: that is what the Grader tool is
+## for. Frames (frames.gd) add a full 3D grid of 2 m slots that bolt onto any
+## rock face; a machine placed in a frame sits exactly on its layer, and belts
+## there can turn to carry straight up or down, so a line can climb a quarry
+## wall. Every machine lives in `map` under its 3D slot (x, layer, z).
 
 const CELL := 2.0
 const TICK := 0.05
@@ -32,7 +35,9 @@ var kinds := {
 
 var terrain: VoxelTerrain
 var voxel_tool: VoxelTool
-var map: Dictionary = {}          # Vector2i -> Machine
+var map: Dictionary = {}          # Vector3i slot -> Machine
+var cols: Dictionary = {}         # Vector2i column -> Array of machines in it
+var frames: Frames
 var machines: Array[Machine] = []
 var views: Dictionary = {}        # Machine -> MachineView
 var _acc := 0.0
@@ -61,6 +66,9 @@ func setup(t: VoxelTerrain) -> void:
 	voxel_tool = t.get_voxel_tool()
 	voxel_tool.channel = VoxelBuffer.CHANNEL_SDF
 	Digging.guard = undermines
+	frames = Frames.new()
+	frames.factory = self
+	add_child(frames)
 
 
 ## True when a sphere would cut into the footing of a machine (other than
@@ -70,13 +78,14 @@ func undermines(center: Vector3, radius: float, ignore: Object = null) -> bool:
 	var c_hi := cell_of(center + Vector3(radius, 0, radius))
 	for x in range(c_lo.x, c_hi.x + 1):
 		for z in range(c_lo.y, c_hi.y + 1):
-			var m: Machine = map.get(Vector2i(x, z))
-			if m == null or m == ignore:
-				continue
-			var box_lo := Vector3(m.cell.x * CELL, m.base_y - FOOTING_DEPTH, m.cell.y * CELL)
-			var box_hi := Vector3((m.cell.x + m.def.footprint.x) * CELL, m.base_y + 0.5, (m.cell.y + m.def.footprint.y) * CELL)
-			if _sphere_hits_box(center, radius, box_lo, box_hi):
-				return true
+			for m: Machine in cols.get(Vector2i(x, z), []):
+				# Machines on frames hang from the frame, not the ground.
+				if m == ignore or frames.holds(m):
+					continue
+				var box_lo := Vector3(m.cell.x * CELL, m.base_y - FOOTING_DEPTH, m.cell.y * CELL)
+				var box_hi := Vector3((m.cell.x + m.def.footprint.x) * CELL, m.base_y + 0.5, (m.cell.y + m.def.footprint.y) * CELL)
+				if _sphere_hits_box(center, radius, box_lo, box_hi):
+					return true
 	if lander_pos != Vector3.INF:
 		var lo := lander_pos + Vector3(-LANDER_HALF, -FOOTING_DEPTH, -LANDER_HALF)
 		var hi := lander_pos + Vector3(LANDER_HALF, 0.5, LANDER_HALF)
@@ -90,8 +99,24 @@ static func _sphere_hits_box(c: Vector3, r: float, lo: Vector3, hi: Vector3) -> 
 	return nearest.distance_squared_to(c) < r * r
 
 
-func machine_at(c: Vector2i) -> Machine:
-	return map.get(c)
+## The machine in slot `s`. Unless `exact`, a machine one layer up or down
+## also counts, since graded ground next to each other can straddle a layer.
+func machine_at(s: Vector3i, exact := false) -> Machine:
+	var m: Machine = map.get(s)
+	if m or exact:
+		return m
+	m = map.get(s + Vector3i(0, 1, 0))
+	return m if m else map.get(s - Vector3i(0, 1, 0))
+
+
+## A machine standing in column `c` (the lowest, or the one nearest `near_y`).
+func machine_in(c: Vector2i, near_y := NAN) -> Machine:
+	var best: Machine = null
+	for m: Machine in cols.get(c, []):
+		if best == null or (is_nan(near_y) and m.base_y < best.base_y) \
+				or (not is_nan(near_y) and absf(m.base_y - near_y) < absf(best.base_y - near_y)):
+			best = m
+	return best
 
 
 static func cell_of(p: Vector3) -> Vector2i:
@@ -120,7 +145,8 @@ func check_placement(def: MachineDef, origin: Vector2i, near_y: float) -> Dictio
 	for x in def.footprint.x:
 		for z in def.footprint.y:
 			var c := origin + Vector2i(x, z)
-			if map.has(c):
+			var there := machine_in(c, near_y)
+			if there and absf(there.base_y - near_y) < 2.5:
 				return {"ok": false, "y": near_y, "reason": "Something is already built here"}
 			for o in [Vector2(0.25, 0.25), Vector2(1.75, 0.25), Vector2(0.25, 1.75), Vector2(1.75, 1.75), Vector2(1, 1)]:
 				var h = ground_height(c.x * CELL + o.x, c.y * CELL + o.y, near_y)
@@ -136,14 +162,43 @@ func check_placement(def: MachineDef, origin: Vector2i, near_y: float) -> Dictio
 	return {"ok": true, "y": hi, "reason": ""}
 
 
+## Checks whether `def` can be mounted in the frame at slot `s` (its whole
+## footprint needs empty frames on that layer). Returns {ok, y, reason}.
+func check_in_frame(def: MachineDef, s: Vector3i, dir: int) -> Dictionary:
+	var y := s.y * CELL
+	if def.unlock_tier > GameState.tier:
+		return {"ok": false, "y": y, "reason": "Unlocks at containment tier %d" % def.unlock_tier}
+	if not GameState.is_unlocked(def):
+		return {"ok": false, "y": y, "reason": "Needs its work order. Pay it at the lander with [U]"}
+	if def.kind == &"launch_pad":
+		return {"ok": false, "y": y, "reason": "The launch pad has to stand on open ground"}
+	for x in def.footprint.x:
+		for z in def.footprint.y:
+			var t := Vector3i(s.x + x, s.y, s.z + z)
+			if not frames.has(t):
+				return {"ok": false, "y": y, "reason": "Needs a frame under every part of it"}
+			if map.has(t):
+				return {"ok": false, "y": y, "reason": "Something is already built here"}
+	if not GameState.can_afford(def.cost):
+		return {"ok": false, "y": y, "reason": "Not enough materials"}
+	return {"ok": true, "y": y, "reason": ""}
+
+
 func place(def: MachineDef, origin: Vector2i, dir: int, y: float) -> Machine:
 	var script: GDScript = kinds.get(def.kind)
 	if script == null:
 		push_error("Unknown machine kind %s" % def.kind)
 		return null
 	var m: Machine = script.new(def, self, origin, dir if def.footprint == Vector2i.ONE else 0, y)
+	# Only belts turn to face up or down.
+	if m.dir >= Machine.UP and def.kind != &"conveyor":
+		m.dir = 0
+	for s in m.slots():
+		map[s] = m
 	for c in m.cells():
-		map[c] = m
+		if not cols.has(c):
+			cols[c] = []
+		cols[c].append(m)
 	machines.append(m)
 	var view := MachineView.new()
 	view.machine = m
@@ -166,8 +221,12 @@ func refund_count(m: Machine) -> int:
 ## Takes a machine down and gives back its cost and anything inside it.
 ## The caller checks first that it all fits (refund_count vs pack space).
 func remove(m: Machine) -> void:
+	for s in m.slots():
+		map.erase(s)
 	for c in m.cells():
-		map.erase(c)
+		cols[c].erase(m)
+		if cols[c].is_empty():
+			cols.erase(c)
 	machines.erase(m)
 	var back := m.def.cost.duplicate()
 	var held := m.held_items()
@@ -194,7 +253,7 @@ func add_spoil(p: Vector3) -> void:
 		if top - p.y < SPOIL_MAX_HEIGHT or attempt == 3:
 			at.y = top + 0.2
 			# Never pile onto a machine's cell.
-			if map.has(cell_of(at)):
+			if cols.has(cell_of(at)):
 				return
 			Digging.add_lump(voxel_tool, at, 1.25)
 			return
@@ -248,6 +307,10 @@ func _balance_power() -> void:
 
 ## A see-through copy of a machine's model for placement previews.
 static func make_ghost(def: MachineDef) -> Node3D:
+	if def.kind == &"frame":
+		var mi := MeshInstance3D.new()
+		mi.mesh = Frames.frame_mesh()
+		return mi
 	var g: Node3D = def.model.instantiate()
 	return g
 

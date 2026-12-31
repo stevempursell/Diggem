@@ -21,7 +21,7 @@ func _store(id: StringName, n: int) -> int:
 	return fit
 
 
-func accept(it: StringName, _from: Vector2i) -> bool:
+func accept(it: StringName, _from: Vector3i) -> bool:
 	return _store(it, 1) == 1
 
 

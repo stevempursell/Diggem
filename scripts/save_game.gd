@@ -58,6 +58,7 @@ static func write(main: Node) -> VoxelSaveCompletionTracker:
 		"hazards": main.hazards.save_state(),
 		"clock": main.clock.save_state() if main.clock else {},
 		"machines": machines,
+		"frames": main.factory.frames.save_state(),
 		"objectives": main.objectives.save_state() if main.objectives else {},
 		"quakes": main.quakes.save_state() if main.quakes else {},
 		"ejecta": main.ejecta.save_state() if main.ejecta else {},
@@ -106,6 +107,7 @@ static func _parse(path: String) -> Dictionary:
 ## Puts a read slot back into a freshly built world.
 static func apply(main: Node, d: Dictionary) -> void:
 	GameState.load_state(d.get("game", {}))
+	main.factory.frames.load_state(d.get("frames", []))
 	for md in d.get("machines", []):
 		var def := Db.machine(StringName(md.get("id", "")))
 		if def == null:

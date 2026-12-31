@@ -10,23 +10,26 @@ var _next := 0
 var _timer := 0.0
 
 
-func left_cell() -> Vector2i:
+func left_cell() -> Vector3i:
 	var f := forward()
-	return cell + Vector2i(f.y, -f.x)
+	return Vector3i(cell.x + f.y, level, cell.y - f.x)
 
 
-func right_cell() -> Vector2i:
+func right_cell() -> Vector3i:
 	var f := forward()
-	return cell + Vector2i(-f.y, f.x)
+	return Vector3i(cell.x - f.y, level, cell.y + f.x)
 
 
-func outputs() -> Array[Vector2i]:
+func outputs() -> Array[Vector3i]:
 	return [front_cell(), left_cell(), right_cell()]
 
 
-func accept(it: StringName, from: Vector2i) -> bool:
-	if item != &"" or from in outputs():
+func accept(it: StringName, from: Vector3i) -> bool:
+	if item != &"":
 		return false
+	for o in outputs():
+		if faces(from, o):
+			return false
 	item = it
 	return true
 

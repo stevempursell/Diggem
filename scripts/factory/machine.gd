@@ -4,6 +4,10 @@ extends RefCounted
 ## this to draw it, so the factory could run without being seen (or on a server).
 
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+## Directions 4 and 5 point up and down. Only belts on frames use them, so a
+## line can climb a quarry wall.
+const UP := 4
+const DOWN := 5
 ## Items can hop between neighbours whose bases differ by up to this much.
 const MAX_STEP := 1.6
 
@@ -12,6 +16,9 @@ var factory: Factory
 var cell: Vector2i         # lowest corner cell of the footprint
 var dir := 0               # 0 = -Z, 1 = +X, 2 = +Z, 3 = -X
 var base_y := 0.0          # ground height it stands on
+## Which 2 m layer it sits in. Machines on frames sit exactly on a layer;
+## machines on the ground take the nearest one.
+var level := 0
 var status := ""
 var spinning := false      # for views: is it working right now
 
@@ -22,6 +29,32 @@ func _init(d: MachineDef, f: Factory, c: Vector2i, rotation: int, y: float) -> v
 	cell = c
 	dir = rotation
 	base_y = y
+	level = level_of(y)
+
+
+static func level_of(y: float) -> int:
+	return floori(y / Factory.CELL + 0.5)
+
+
+## Its own slot in the 3D build grid (the footprint's corner).
+func slot() -> Vector3i:
+	return Vector3i(cell.x, level, cell.y)
+
+
+func slots() -> Array[Vector3i]:
+	var out: Array[Vector3i] = []
+	for c in cells():
+		out.append(Vector3i(c.x, level, c.y))
+	return out
+
+
+## True when slot `a` is `b`, allowing one layer of slack for machines on
+## the ground (graded cells next to each other can straddle a layer line),
+## but none along a vertical belt.
+func faces(a: Vector3i, b: Vector3i) -> bool:
+	if a.x != b.x or a.z != b.z:
+		return false
+	return a.y == b.y or (dir < UP and absi(a.y - b.y) <= 1)
 
 
 func cells() -> Array[Vector2i]:
@@ -33,10 +66,14 @@ func cells() -> Array[Vector2i]:
 
 
 func forward() -> Vector2i:
-	return DIRS[dir]
+	return DIRS[dir] if dir < UP else Vector2i.ZERO
 
 
 func forward3() -> Vector3:
+	if dir == UP:
+		return Vector3.UP
+	if dir == DOWN:
+		return Vector3.DOWN
 	var f := forward()
 	return Vector3(f.x, 0, f.y)
 
@@ -46,27 +83,35 @@ func center() -> Vector3:
 		(cell.y + def.footprint.y * 0.5) * Factory.CELL)
 
 
-func front_cell() -> Vector2i:
-	return cell + forward()
+func front_cell() -> Vector3i:
+	if dir >= UP:
+		return Vector3i(cell.x, level + (1 if dir == UP else -1), cell.y)
+	var f := forward()
+	return Vector3i(cell.x + f.x, level, cell.y + f.y)
 
 
-func back_cell() -> Vector2i:
-	return cell - forward()
+func back_cell() -> Vector3i:
+	if dir >= UP:
+		return Vector3i(cell.x, level + (-1 if dir == UP else 1), cell.y)
+	var f := forward()
+	return Vector3i(cell.x - f.x, level, cell.y - f.y)
 
 
-## Offer an item from a neighbouring cell. Returns true if it was taken.
-func accept(_item: StringName, _from: Vector2i) -> bool:
+## Offer an item from a neighbouring slot. Returns true if it was taken.
+func accept(_item: StringName, _from: Vector3i) -> bool:
 	return false
 
 
-## Hands an item to whatever stands in `to_cell`.
-func push(item: StringName, to_cell: Vector2i) -> bool:
-	var target := factory.machine_at(to_cell)
+## Hands an item to whatever stands in `to`.
+func push(item: StringName, to: Vector3i) -> bool:
+	# Straight up or down the same column: exact layers, no step check.
+	var vertical := Vector2i(to.x, to.z) in cells() and to.y != level
+	var target := factory.machine_at(to, vertical)
 	if target == null or target == self:
 		return false
-	if absf(target.base_y - base_y) > MAX_STEP:
+	if not vertical and absf(target.base_y - base_y) > MAX_STEP:
 		return false
-	if not target.accept(item, cell):
+	if not target.accept(item, slot()):
 		return false
 	if self is Conveyor and not target is Conveyor:
 		GameState.stat("machine_fed")

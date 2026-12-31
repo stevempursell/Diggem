@@ -31,8 +31,8 @@ func recipes() -> Dictionary:
 	return Db.recipes
 
 
-func accept(it: StringName, from: Vector2i) -> bool:
-	if from == front_cell():
+func accept(it: StringName, from: Vector3i) -> bool:
+	if faces(from, front_cell()):
 		return false
 	if uses_fuel() and it == FUEL_ID:
 		if fuel > (FUEL_CAP - 1.0) * SMELTS_PER_FUEL:

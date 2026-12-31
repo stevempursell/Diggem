@@ -32,6 +32,7 @@ extends Node3D
 ##   --launch=SEC       load the pad with the delivery after SEC seconds, so it launches
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
+##   --frametest        headless: frames on a rock face, a line that climbs them, digging around them
 ##   --padtest          headless: drive look, drill, tools and building with simulated controller input
 ##   --uitest           headless: title, new game, pause, quit to title, continue
 ##   --autotest         headless check of digging and the factory; prints results
@@ -113,7 +114,7 @@ func _ready() -> void:
 		_start("continue")
 	elif _args.has("play"):
 		_start("new")
-	elif _args.has("autotest") or _args.has("padtest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip") or _args.has("digbench"):
+	elif _args.has("autotest") or _args.has("padtest") or _args.has("frametest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip") or _args.has("digbench"):
 		_start("memory")
 	else:
 		menus.show_title()
@@ -338,7 +339,7 @@ func _on_world_ready() -> void:
 		for id in need:
 			GameState.add_item(id, int(need[id]))
 		get_tree().create_timer(float(_args.launch)).timeout.connect(func():
-			factory.machine_at(PAD_ORIGIN).interact())
+			factory.machine_in(PAD_ORIGIN).interact())
 	if _args.has("eject"):
 		var d := ejecta.launch(22.0, 3.0, _args.eject)
 		if not d.is_empty():
@@ -370,6 +371,8 @@ func _on_world_ready() -> void:
 		_uitest()
 	elif _args.has("padtest"):
 		_padtest()
+	elif _args.has("frametest"):
+		_frametest()
 	elif _args.has("savetest"):
 		_savetest()
 	elif _args.has("autotest"):
@@ -462,11 +465,11 @@ func build_demo() -> void:
 		place.call(&"conveyor", Vector2i(x, 3), 1)
 	place.call(&"hopper", Vector2i(-2, 3), 1)
 	# Prime the hopper so the line runs at once.
-	var hop: Hopper = factory.machine_at(Vector2i(-2, 3))
+	var hop: Hopper = factory.machine_in(Vector2i(-2, 3))
 	hop._store(&"ferrite_ore", 40)
 	hop._store(&"malachite_ore", 20)
 	place.call(&"smelter", Vector2i(0, 3), 1)
-	(factory.machine_at(Vector2i(0, 3)) as Smelter).fuel = 80.0
+	(factory.machine_in(Vector2i(0, 3)) as Smelter).fuel = 80.0
 	for id in [&"solar_array", &"drill_rig"]:
 		if not GameState.orders_paid.has(id):
 			GameState.orders_paid.append(id)
@@ -481,10 +484,10 @@ func build_demo() -> void:
 		place.call(&"conveyor", Vector2i(1, z), 0)
 	# A fed burner generator, and a smelter with ore but no fuel, to show both states.
 	place.call(&"burner_generator", Vector2i(3, 3), 0)
-	(factory.machine_at(Vector2i(3, 3)) as BurnerGenerator).fuel = 20
+	(factory.machine_in(Vector2i(3, 3)) as BurnerGenerator).fuel = 20
 	place.call(&"smelter", Vector2i(3, 1), 0)
 	for i in 6:
-		factory.machine_at(Vector2i(3, 1)).accept(&"ferrite_ore", Vector2i(3, 2))
+		factory.machine_in(Vector2i(3, 1)).accept(&"ferrite_ore", Vector3i(3, 0, 2))
 	GameState.message.emit("Demo factory built.")
 
 
@@ -689,20 +692,20 @@ func _autotest() -> void:
 	# burner generator only makes power once it is fed.
 	factory.place(Db.machine(&"smelter"), Vector2i(6, 8), 1, 0.0)
 	factory.place(Db.machine(&"burner_generator"), Vector2i(8, 8), 1, 0.0)
-	var cold: Smelter = factory.machine_at(Vector2i(6, 8))
-	var burner: BurnerGenerator = factory.machine_at(Vector2i(8, 8))
+	var cold: Smelter = factory.machine_in(Vector2i(6, 8))
+	var burner: BurnerGenerator = factory.machine_in(Vector2i(8, 8))
 	for i in 4:
-		cold.accept(&"ferrite_ore", Vector2i(6, 9))
+		cold.accept(&"ferrite_ore", Vector3i(6, 0, 9))
 	await get_tree().create_timer(1.5).timeout
 	if cold.recipe != null or burner.power_supply() > 0.0:
 		print("FAIL: smelter or burner ran without fuel"); ok = false
-	cold.accept(&"cinderite_ore", Vector2i(6, 9))
-	burner.accept(&"cinderite_ore", Vector2i(8, 9))
+	cold.accept(&"cinderite_ore", Vector3i(6, 0, 9))
+	burner.accept(&"cinderite_ore", Vector3i(8, 0, 9))
 	await get_tree().create_timer(1.5).timeout
 	print("burner phase: smelter '%s', burner %.0f kW" % [cold.status, burner.power_supply()])
 	if cold.recipe == null or burner.power_supply() <= 0.0:
 		print("FAIL: smelter or burner did not run on cinderite"); ok = false
-	var pad: Machine = factory.machine_at(PAD_ORIGIN)
+	var pad: Machine = factory.machine_in(PAD_ORIGIN)
 	pad.interact()
 	print("loaded by hand, delivery progress %.2f" % GameState.delivery_progress())
 	await get_tree().create_timer(10.0).timeout
@@ -776,10 +779,10 @@ func _autotest() -> void:
 		souts[c] = factory.place(hop, c, 0, 0.0)
 	for i in 8:
 		var it := &"ferrite_ore" if i % 2 == 0 else &"malachite_ore"
-		while not sorter.accept(it, Vector2i(5, 9)):
+		while not sorter.accept(it, Vector3i(5, 0, 9)):
 			await get_tree().physics_frame
 	for i in 6:
-		while not splitter.accept(&"rock", Vector2i(-7, 9)):
+		while not splitter.accept(&"rock", Vector3i(-7, 0, 9)):
 			await get_tree().physics_frame
 	await get_tree().create_timer(1.5).timeout
 	var front: Hopper = outs[Vector2i(7, 9)]
@@ -842,7 +845,7 @@ func _autotest() -> void:
 		print("FAIL: wrecked pod")
 		ok = false
 	# 10. Digging may not undermine a machine or the lander; far terrain is not bored blind.
-	var pad_m := factory.machine_at(PAD_ORIGIN)
+	var pad_m := factory.machine_in(PAD_ORIGIN)
 	var under_pad := Digging.bite(factory.voxel_tool, pad_m.center() + Vector3(0, -1.5, 0), 1.6)
 	var under_lander := Digging.bite(factory.voxel_tool, LANDER_POS + Vector3(0, -1.0, 0), 1.6)
 	var blocked := Digging.last_status == Digging.BLOCKED and under_pad.is_empty() and under_lander.is_empty()
@@ -894,7 +897,7 @@ func _autotest() -> void:
 			var into: LaunchPad = pad2 if flip and pad2.cargo < LaunchPad.CARGO_CAP - 1 else pad_m
 			if into.cargo >= LaunchPad.CARGO_CAP - 1:
 				into = pad2
-			into.accept(id, Vector2i.ZERO)
+			into.accept(id, Vector3i.ZERO)
 			flip = not flip
 	print("two pads: cargo %d and %d, states %d %d" % [pad_m.cargo, pad2.cargo, pad_m.state, pad2.state])
 	await get_tree().create_timer(LaunchPad.LAUNCH_SECONDS + 1.0).timeout
@@ -902,7 +905,7 @@ func _autotest() -> void:
 	if GameState.tier != tier_before + 1:
 		print("FAIL: two pads launched one delivery twice")
 		ok = false
-	var junk := pad2.accept(&"rock", Vector2i.ZERO)
+	var junk := pad2.accept(&"rock", Vector3i.ZERO)
 	if not junk or pad2.held_items().get(&"rock", 0) != 1:
 		print("FAIL: pad jams on unneeded goods")
 		ok = false
@@ -922,7 +925,11 @@ func _savetest() -> void:
 		GameState.add_item(&"rock", 40)
 		GameState.add_item(&"cinderite_ore", 5)
 		factory.place(Db.machine(&"smelter"), Vector2i(3, 3), 1, 0.0)
-		factory.machine_at(Vector2i(3, 3)).interact()
+		factory.machine_in(Vector2i(3, 3)).interact()
+		# Two frames up in the air with a belt carrying up through them.
+		factory.frames.place(Vector3i(6, 4, 6))
+		factory.frames.place(Vector3i(6, 5, 6))
+		factory.place(Db.machine(&"conveyor"), Vector2i(6, 6), Machine.UP, 8.0)
 		clock.t = 0.55
 		var drop := ejecta.launch(300.0, 999.0, "ore")
 		drop.units = 77
@@ -937,13 +944,16 @@ func _savetest() -> void:
 		return
 	var ok := true
 	var hole := factory.voxel_tool.get_voxel_f(SAVETEST_HOLE)
-	var sm: Machine = factory.machine_at(Vector2i(3, 3))
+	var sm: Machine = factory.machine_in(Vector2i(3, 3))
 	print("savetest read: inventory %s, machines %d, hole %.2f, clock %.2f, player %s" % [GameState.inventory,
 		factory.machines.size(), hole, clock.t, player.global_position])
 	if hole < 0.0:
 		print("FAIL: dug hole came back solid"); ok = false
 	if not sm is Smelter:
 		print("FAIL: smelter missing"); ok = false
+	var up := factory.machine_at(Vector3i(6, 4, 6), true)
+	if factory.frames.slots.size() != 2 or not up is Conveyor or up.dir != Machine.UP or not factory.frames.holds(up):
+		print("FAIL: frames or the belt on them not restored: ", factory.frames.slots.keys()); ok = false
 	else:
 		print("  smelter: ", sm.describe().replace("\n", " | "))
 	# A new game's wrecked pod and the ore fall the write step launched.
@@ -977,6 +987,87 @@ func _fps_log(delta: float) -> void:
 		print("FPS min %d avg %d on %s" % [lo, _fps_samples.reduce(func(a, b): return a + b, 0.0) / maxf(1, _fps_samples.size()),
 			RenderingServer.get_video_adapter_name()])
 		get_tree().quit()
+
+
+## Builds a short line up a cut rock face on frames: ore rides a belt up into
+## a smelter, whose ingots ride another belt up to a hopper two layers higher.
+## Then digs the rock out from behind the frames and checks nothing moved.
+func _frametest() -> void:
+	await get_tree().physics_frame
+	await get_tree().create_timer(1.0).timeout
+	var ok := true
+	var fr := factory.frames
+	# A wall: carve a pit so there is a vertical face at x = 40.
+	var gy = factory.ground_height(41.0, 41.0, 40.0)
+	for probe in [70.0, 30.0, 0.0, -20.0]:
+		if gy == null:
+			gy = factory.ground_height(41.0, 41.0, probe)
+	if gy == null:
+		print("FRAMETEST FAILED: no ground"); get_tree().quit(1); return
+	var top := Machine.level_of(gy)
+	var carved := {}
+	for y in range(top - 5, top + 1):
+		for x in range(42, 50, 2):
+			for z in range(36, 48, 2):
+				Digging.bite(factory.voxel_tool, Vector3(x, y * 2 + 1, z), 1.95)
+				carved[Digging.last_status] = carved.get(Digging.last_status, 0) + 1
+	print("pit carve statuses ", carved)
+	await get_tree().create_timer(0.5).timeout
+	var b := top - 5
+	var col := Vector3i(20, b, 20)   # x 40..42: clipping into the face
+	print("frame slot ", col, " check ", fr.can_place(col))
+	var floating := fr.can_place(Vector3i(24, top + 3, 20))
+	print("frame in open air: ", floating)
+	ok = ok and fr.can_place(col).ok and not floating.ok
+	# Frames: a column of four up the face, and one beside the second layer.
+	for i in 4:
+		fr.place(col + Vector3i(0, i, 0))
+	fr.place(col + Vector3i(0, 1, 1))
+	fr.place(col + Vector3i(0, 2, 1))
+	var belt_def := Db.machine(&"conveyor")
+	var up1 := factory.place(belt_def, Vector2i(col.x, col.z), Machine.UP, b * 2.0)
+	var sm: Smelter = factory.place(Db.machine(&"smelter"), Vector2i(col.x, col.z), 2, (b + 1) * 2.0)
+	var up2 := factory.place(belt_def, Vector2i(col.x, col.z + 1), Machine.UP, (b + 1) * 2.0)
+	var hop: Hopper = factory.place(Db.machine(&"hopper"), Vector2i(col.x, col.z + 1), 0, (b + 2) * 2.0)
+	print("in frames: belt %s smelter %s, mount check on a free frame: %s" % [fr.holds(up1), fr.holds(sm),
+		factory.check_in_frame(Db.machine(&"smelter"), col + Vector3i(0, 3, 0), 0)])
+	sm.fuel = 50.0
+	var fed := 0
+	var t := 0.0
+	while t < 40.0:
+		if fed < 6 and up1.accept(&"ferrite_ore", up1.back_cell()):
+			fed += 1
+		await get_tree().create_timer(0.25).timeout
+		t += 0.25
+		if hop.held_items().get(&"iron_ingot", 0) >= 6:
+			break
+	print("fed %d ore up the wall, hopper two layers up holds %s" % [fed, hop.held_items()])
+	ok = ok and hop.held_items().get(&"iron_ingot", 0) >= 6
+	# Dig the rock out from behind and under the frames: they stay put.
+	var before := sm.base_y
+	for y in range(b - 1, b + 4):
+		for z in range(38, 46, 2):
+			Digging.bite(factory.voxel_tool, Vector3(38.5, y * 2 + 1, z), 1.8)
+			Digging.bite(factory.voxel_tool, Vector3(36.5, y * 2 + 1, z), 1.8)
+	await get_tree().create_timer(0.5).timeout
+	print("dug behind the frames: status %d, smelter still at %.1f, frames %d" % [Digging.last_status, sm.base_y, fr.slots.size()])
+	ok = ok and Digging.last_status == Digging.OK and sm.base_y == before and fr.slots.size() == 6
+	if _args.has("shot"):
+		# Stand in the pit looking back at the frame column.
+		var look := Frames.slot_origin(col) + Vector3(0, 3.5, 1.5)
+		var cam := Camera3D.new()
+		cam.fov = 70.0
+		add_child(cam)
+		cam.global_position = look + Vector3(5.5, 0.5, 3.5)
+		cam.look_at(look)
+		cam.current = true
+		player.visible = false
+		_screenshot()
+		return
+	# A frame with a machine in it won't come down; an empty one will.
+	ok = ok and fr.remove(col) != "" and fr.remove(col + Vector3i(0, 3, 0)) == ""
+	print("FRAMETEST ", "PASSED" if ok else "FAILED")
+	get_tree().quit(0 if ok else 1)
 
 
 func _pad_axis(axis: JoyAxis, v: float) -> void:
@@ -1060,8 +1151,8 @@ func _uitest() -> void:
 	var hole := factory.voxel_tool.get_voxel_f(SAVETEST_HOLE)
 	var ok := GameState.count(&"copper_wire") == 7 and hole > 0.0 and not get_tree().paused
 	print("uitest continued: coil %d, hole %.2f, paused %s, pad %s" % [GameState.count(&"copper_wire"), hole,
-		get_tree().paused, factory.machine_at(PAD_ORIGIN) != null])
-	if factory.machine_at(PAD_ORIGIN) == null:
+		get_tree().paused, factory.machine_in(PAD_ORIGIN) != null])
+	if factory.machine_in(PAD_ORIGIN) == null:
 		ok = false
 	print("UITEST ", "PASSED" if ok else "FAILED")
 	get_tree().quit(0 if ok else 1)

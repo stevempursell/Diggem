@@ -9,8 +9,8 @@ var progress := 0.0
 var _from_y := 0.0
 
 
-func accept(it: StringName, from: Vector2i) -> bool:
-	if item != &"" or from == front_cell():
+func accept(it: StringName, from: Vector3i) -> bool:
+	if item != &"" or faces(from, front_cell()):
 		return false
 	item = it
 	progress = 0.0
@@ -35,6 +35,10 @@ func tick(dt: float) -> void:
 
 ## Where the item on the belt is drawn, for the view.
 func item_position() -> Vector3:
+	if dir >= 4:
+		# A vertical belt on a frame: the item rides up (or down) the slot.
+		var mid := center() + Vector3(0, Factory.CELL * 0.5, 0)
+		return (mid - forward3() * Factory.CELL * 0.5).lerp(mid + forward3() * Factory.CELL * 0.5, progress)
 	var c := center() + Vector3(0, 0.55, 0)
 	var start := c - forward3() * Factory.CELL * 0.5
 	var end := c + forward3() * Factory.CELL * 0.5
@@ -56,7 +60,7 @@ func interact() -> String:
 		if ahead is Conveyor and not line.has(ahead):
 			todo.append(ahead)
 		var behind := factory.machine_at(c.back_cell())
-		if behind is Conveyor and behind.front_cell() in c.cells() and not line.has(behind):
+		if behind is Conveyor and behind.faces(behind.front_cell(), c.slot()) and not line.has(behind):
 			todo.append(behind)
 	var took := 0
 	var left := 0
