@@ -9,6 +9,10 @@ extends Node3D
 ## Starts after the first launch; Strain sets how often.
 
 const FIRST_DELAY := 240.0
+## Shearite only exists in what falls out of the black hole, from this tier.
+const SHEARITE_TIER := 4
+## Falls come this much more often once Shearite is in them.
+const SHEARITE_PACE := 0.6
 const FALL_SECONDS := 60.0
 const MAX_WAITING := 3
 const SHOW_RANGE := 150.0  # a landed drop is built once the player is this close
@@ -42,6 +46,8 @@ func _process(delta: float) -> void:
 		time_left -= delta
 		if time_left <= 0.0:
 			time_left = lerpf(2400.0, 1200.0, GameState.strain01()) * _rng.randf_range(0.85, 1.15)
+			if GameState.tier >= SHEARITE_TIER:
+				time_left *= SHEARITE_PACE
 			if _waiting() < MAX_WAITING:
 				launch()
 	for d in drops:
@@ -65,6 +71,9 @@ func _waiting() -> int:
 
 ## Starts a drop. `dist` and `eta` are only overridden by tests and screenshots.
 func launch(dist := -1.0, eta := FALL_SECONDS, kind := "") -> Dictionary:
+	var kind_forced_shearite := kind == "shearite"
+	if kind_forced_shearite:
+		kind = "ore"
 	if kind == "":
 		kind = "ore" if _rng.randf() < 0.625 else "pod"
 	var pos := Vector3.INF
@@ -86,6 +95,11 @@ func launch(dist := -1.0, eta := FALL_SECONDS, kind := "") -> Dictionary:
 			ores.append(&"lumenite_ore")
 		d.item = String(ores[_rng.randi() % ores.size()])
 		d.units = _rng.randi_range(1000, 3000)
+		# From tier 4 half the ore falls are Shearite: the only place it comes
+		# from, so the factory can't simply be buried out of the sky's reach.
+		if GameState.tier >= SHEARITE_TIER and (kind_forced_shearite or _rng.randf() < 0.5):
+			d.item = "shearite_ore"
+			d.units = _rng.randi_range(160, 320)
 		d.total = d.units
 	else:
 		d.bonus = _rng.randf() < 0.2

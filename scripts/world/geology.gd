@@ -20,12 +20,38 @@ static func _patch(p: Vector3, o: OreDef) -> float:
 	return sin(p.x * f + o.offset) * sin(p.z * f * 0.8 - o.offset) + 0.3 * sin(p.y * f * 2.0 + o.offset)
 
 
+## Rock gets harder with depth: the drill has to be upgraded to go deeper.
+## Hardness 1 above HARD_Y[0], 2 above HARD_Y[1], 3 above HARD_Y[2], else 4.
+const HARD_Y: Array[float] = [-16.0, -40.0, -70.0]
+
+
+static func rock_hardness(y: float) -> int:
+	for i in HARD_Y.size():
+		if y > HARD_Y[i]:
+			return i + 1
+	return HARD_Y.size() + 1
+
+
+## How hard the ground at `p` is to cut: its depth, or a harder ore in it.
+static func hardness_at(p: Vector3) -> int:
+	var h := rock_hardness(p.y)
+	var o := ore_at(p)
+	return maxi(h, o.hardness) if o else h
+
+
+## Depth below the surface level of the landing site, as 0..1 toward rich_y.
+static func _richness(p: Vector3, o: OreDef) -> float:
+	return clampf(p.y / o.rich_y, 0.0, 1.0) if o.rich_y < 0.0 else 1.0
+
+
 static func ore_at(p: Vector3) -> OreDef:
 	for o in Db.ores:
 		if p.y < o.min_y or p.y > o.max_y:
 			continue
+		var k := _richness(p, o)
 		var s := p.dot(o.band_normal.normalized()) + _warp(p, o)
-		if fposmod(s + o.offset, o.spacing) < o.thickness and _patch(p, o) > o.patch_threshold:
+		if fposmod(s + o.offset, o.spacing) < lerpf(o.thickness, o.deep_thickness, k) \
+				and _patch(p, o) > lerpf(o.patch_threshold, o.deep_patch_threshold, k):
 			return o
 	return null
 

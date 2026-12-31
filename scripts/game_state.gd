@@ -279,19 +279,50 @@ func complete_tier() -> void:
 			unlocks.append(m.display_name + (" (work order)" if not m.work_order.is_empty() else ""))
 	for t in Db.hand_tools:
 		if t.unlock_tier == tier:
-			unlocks.append(t.display_name)
+			unlocks.append(t.display_name + " (work order)")
 	var text := "Containment tier %d reached." % tier
 	unlocks.append("+100 pack space, +20 suit power")
 	text += " Unlocked: " + ", ".join(unlocks)
 	message.emit(text)
 
 
+## The best drill the player has had sent down.
 func hand_tool() -> HandToolDef:
 	var best: HandToolDef = Db.hand_tools[0]
 	for t in Db.hand_tools:
-		if t.unlock_tier <= tier:
+		if t.work_order.is_empty() or orders_paid.has(t.id):
 			best = t
 	return best
+
+
+## The next drill up, which the factory has to pay for, or null.
+func next_hand_tool() -> HandToolDef:
+	var i := Db.hand_tools.find(hand_tool())
+	return Db.hand_tools[i + 1] if i + 1 < Db.hand_tools.size() else null
+
+
+## Pays the work order for the next drill. Returns a line for the HUD.
+func order_drill() -> String:
+	var t := next_hand_tool()
+	if t == null:
+		return "You already have the best drill"
+	if t.unlock_tier > tier:
+		return "The %s's work order opens at containment tier %d" % [t.display_name, t.unlock_tier]
+	if not can_afford(t.work_order):
+		return "The %s needs %s" % [t.display_name, cost_text(t.work_order)]
+	for id in t.work_order:
+		remove_item(id, t.work_order[id])
+	orders_paid.append(t.id)
+	stat("orders_paid")
+	return "Work order paid. The %s is on its way down: it cuts hardness %d rock, down to %s." % [
+		t.display_name, t.hardness, depth_text(t.hardness)]
+
+
+## How deep a drill of `hardness` can go, in words.
+func depth_text(hardness: int) -> String:
+	if hardness - 1 < Geology.HARD_Y.size():
+		return "%d m below the landing site" % int(-Geology.HARD_Y[hardness - 1])
+	return "any depth"
 
 
 ## Back to a fresh landing.
@@ -333,6 +364,7 @@ func save_state() -> Dictionary:
 		"drill_bonus": drill_bonus,
 		"play_time": play_time,
 		"stats": stats,
+		"drill_orders": true,
 	}
 
 
@@ -358,6 +390,11 @@ func load_state(d: Dictionary) -> void:
 	orders_paid.clear()
 	for s in d.get("orders_paid", []):
 		orders_paid.append(StringName(s))
+	if not d.has("drill_orders"):
+		# Saves from before drills were work orders had them by tier.
+		for pair in [[&"hand_drill_mk2", 1], [&"hand_drill_mk3", 2], [&"hand_drill_mk4", 4]]:
+			if tier >= pair[1] and not orders_paid.has(pair[0]):
+				orders_paid.append(pair[0])
 	play_time = d.get("play_time", 0.0)
 	stats = d.get("stats", {})
 	inventory_changed.emit()

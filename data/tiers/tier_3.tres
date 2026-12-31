@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1")
 tier = 3
-requirements = { &"field_brace": 300, &"copper_wire": 300 }
+requirements = { &"circuit": 80, &"field_brace": 80 }
 shrink = 0.15
-unlock_text = "Relay units at the assembler"
+unlock_text = "Hand drill Mk4 work order"

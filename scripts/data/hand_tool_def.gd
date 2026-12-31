@@ -4,7 +4,12 @@ extends Resource
 
 @export var id: StringName
 @export var display_name := ""
+## Containment tier at which its work order opens.
 @export var unlock_tier := 0
+## Parts paid at the lander to have it sent down (empty: carried from the start).
+@export var work_order: Dictionary = {}
+## The hardest ground it cuts (1 to 4). Rock hardens with depth.
+@export var hardness := 1
 ## Radius of each bite out of the rock, in metres.
 @export var radius := 1.1
 ## How fast it cuts, in cubic metres of solid ground a minute. This is the

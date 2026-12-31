@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AssemblyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/assembly_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"field_emitter"
+inputs = { &"shearite_crystal": 1, &"alloy_strut": 2, &"circuit": 1 }
+output_id = &"field_emitter"
+output_count = 1
+seconds = 10.0

@@ -41,7 +41,16 @@ func accept(it: StringName, _from: Vector3i) -> bool:
 func tick(dt: float) -> void:
 	match state:
 		State.LOADING:
-			if cargo > 0 and (cargo >= CARGO_CAP or GameState.delivery_complete()):
+			var ready := cargo > 0 and (cargo >= CARGO_CAP or GameState.delivery_complete())
+			if ready and storm_hold():
+				# Ion storms ground the rocket; it waits, loaded, for clear sky.
+				if not _held:
+					_held = true
+					GameState.message.emit("Rocket loaded, but grounded by the ion storm. It launches when the sky clears.")
+				status = "Grounded by the storm   rocket %d/%d" % [cargo, CARGO_CAP]
+				return
+			if ready:
+				_held = false
 				state = State.LAUNCHING
 				timer = 0.0
 				GameState.message.emit("Launching %d items to the Lattice." % cargo)
@@ -64,6 +73,15 @@ func tick(dt: float) -> void:
 			if timer >= RETURN_SECONDS:
 				state = State.LOADING
 	spinning = state == State.LAUNCHING
+
+
+var _held := false
+
+
+## True while an ion storm (or its warning) keeps rockets on the pad.
+func storm_hold() -> bool:
+	var h: Hazards = factory.clock.hazards if factory.clock else null
+	return h != null and h.phase in [Hazards.Phase.WARNING, Hazards.Phase.STORM]
 
 
 func interact() -> String:

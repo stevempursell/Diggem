@@ -12,13 +12,37 @@ var outputs: Dictionary = {}
 var job: AssemblyDef
 var progress := 0.0
 var _out_timer := 0.0
+## R on the assembler pins it to one part; null builds whatever it can.
+var pinned: AssemblyDef
+
+
+func _plans() -> Array[AssemblyDef]:
+	if pinned:
+		return [pinned]
+	return Db.assemblies
 
 
 func _wants(it: StringName) -> bool:
-	for a in Db.assemblies:
+	for a in _plans():
 		if a.inputs.has(it):
 			return true
 	return false
+
+
+static func _recipe_text(a: AssemblyDef) -> String:
+	var parts: Array[String] = []
+	for id in a.inputs:
+		parts.append("%d %s" % [a.inputs[id], Db.item_name(id).to_lower()])
+	return ", ".join(parts)
+
+
+func alt_interact() -> String:
+	var i := Db.assemblies.find(pinned) if pinned else -1
+	i += 1
+	pinned = Db.assemblies[i] if i < Db.assemblies.size() else null
+	if pinned == null:
+		return "Assembler builds whatever it has the parts for"
+	return "Assembler now only builds %s (%s)" % [Db.item_name(pinned.output_id).to_lower(), _recipe_text(pinned)]
 
 
 func accept(it: StringName, from: Vector3i) -> bool:
@@ -39,7 +63,7 @@ func _can_start(a: AssemblyDef) -> bool:
 
 func tick(dt: float) -> void:
 	if job == null:
-		for a in Db.assemblies:
+		for a in _plans():
 			if _can_start(a):
 				job = a
 				for id in a.inputs:
@@ -77,6 +101,7 @@ func _take(id: StringName, n: int) -> void:
 func interact() -> String:
 	var parts: Array[String] = []
 	var took := 0
+	var just_made := outputs.keys()
 	for id in outputs.keys():
 		var fit := GameState.add_item(id, outputs[id])
 		_take(id, fit)
@@ -84,8 +109,11 @@ func interact() -> String:
 	if took:
 		parts.append("Took %d %s" % [took, "part" if took == 1 else "parts"])
 	var loaded := 0
-	for a in Db.assemblies:
+	for a in _plans():
 		for id in a.inputs:
+			# Don't feed back what was just taken out (struts for emitters).
+			if pinned == null and id in just_made:
+				continue
 			var n := mini(INPUT_CAP - inputs.get(id, 0), GameState.count(id))
 			if n > 0:
 				GameState.remove_item(id, n)
@@ -93,19 +121,19 @@ func interact() -> String:
 				loaded += n
 	if loaded:
 		parts.append("Loaded %d parts" % loaded)
-	return ". ".join(parts) if parts else "Needs plate and rod for field braces, or a brace, wire and a lumen cell for a relay unit"
+	return ". ".join(parts) if parts else ("Needs " + _recipe_text(pinned)) if pinned else "Load parts for any assembly: braces, circuits, relay units, struts or emitters. [R] picks one"
 
 
 func describe() -> String:
 	var ins: Array[String] = []
-	for a in Db.assemblies:
-		for id in a.inputs:
-			ins.append("%s %d/%d" % [Db.item_name(id), inputs.get(id, 0), a.inputs[id]])
+	for id in inputs:
+		ins.append("%s %d" % [Db.item_name(id), inputs[id]])
 	var outs: Array[String] = []
 	for id in outputs:
 		outs.append("%s %d" % [Db.item_name(id), outputs[id]])
-	return "Assembler  %s\nIn: %s   Out: %s\n[E] load parts / take what it made" % [
-		status, ", ".join(ins), ", ".join(outs) if outs else "-"]
+	var plan := ("Builds " + Db.item_name(pinned.output_id) + ": " + _recipe_text(pinned)) if pinned else "Builds anything it has parts for"
+	return "Assembler  %s\n%s\nIn: %s   Out: %s\n[E] load parts / take what it made  [R] pick what it builds" % [
+		status, plan, ", ".join(ins) if ins else "-", ", ".join(outs) if outs else "-"]
 
 
 func held_items() -> Dictionary:
@@ -125,6 +153,7 @@ func save_state() -> Dictionary:
 		"outputs": ids_to_json(outputs),
 		"job": String(job.id) if job else "",
 		"progress": progress,
+		"pinned": String(pinned.id) if pinned else "",
 	}
 
 
@@ -136,3 +165,7 @@ func load_state(d: Dictionary) -> void:
 		if String(a.id) == d.get("job", ""):
 			job = a
 	progress = d.get("progress", 0.0)
+	pinned = null
+	for a in Db.assemblies:
+		if String(a.id) == d.get("pinned", ""):
+			pinned = a

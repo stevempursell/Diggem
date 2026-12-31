@@ -59,6 +59,13 @@ func tick(dt: float) -> void:
 	_timer -= dt * factory.power_ratio * RATE_M3_PER_MIN / 60.0
 	if _timer > 0.0:
 		return
+	# A rig cuts with the same drill heads as the hand drill: the best one
+	# the factory has paid for.
+	var hard := Geology.hardness_at(head)
+	if hard > GameState.hand_tool().hardness:
+		spinning = false
+		status = "Rock too hard (hardness %d). Order a better drill at the lander." % hard
+		return
 	var got := Digging.bite(factory.voxel_tool, head, BITE_RADIUS, self)
 	if Digging.last_status == Digging.UNLOADED:
 		# The rig keeps its own ground loaded (MachineView), but right after a

@@ -6,7 +6,9 @@
 script = ExtResource("1")
 id = &"hand_drill_mk4"
 display_name = "Hand drill Mk4"
-unlock_tier = 4
+unlock_tier = 3
+work_order = { &"alloy_strut": 20, &"relay_unit": 10 }
+hardness = 4
 radius = 1.8
 interval = 0.3
 reach = 7.5

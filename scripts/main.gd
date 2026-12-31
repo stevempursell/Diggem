@@ -32,6 +32,7 @@ extends Node3D
 ##   --launch=SEC       load the pad with the delivery after SEC seconds, so it launches
 ##   --showcase         place one of every machine in a row, east of the pad
 ##   --fps=SECONDS      log the frame rate every 5 s for this long, then quit
+##   --looptest         headless: ore by depth, rock hardness, drill orders, every order to tier 5, storms, Shearite
 ##   --frametest        headless: frames on a rock face, a line that climbs them, digging around them
 ##   --padtest          headless: drive look, drill, tools and building with simulated controller input
 ##   --uitest           headless: title, new game, pause, quit to title, continue
@@ -114,7 +115,7 @@ func _ready() -> void:
 		_start("continue")
 	elif _args.has("play"):
 		_start("new")
-	elif _args.has("autotest") or _args.has("padtest") or _args.has("frametest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip") or _args.has("digbench"):
+	elif _args.has("autotest") or _args.has("padtest") or _args.has("frametest") or _args.has("looptest") or _args.has("shot") or _args.has("demo") or _args.has("cam") or _args.has("clip") or _args.has("digbench"):
 		_start("memory")
 	else:
 		menus.show_title()
@@ -373,6 +374,8 @@ func _on_world_ready() -> void:
 		_padtest()
 	elif _args.has("frametest"):
 		_frametest()
+	elif _args.has("looptest"):
+		_looptest()
 	elif _args.has("savetest"):
 		_savetest()
 	elif _args.has("autotest"):
@@ -386,9 +389,10 @@ func _on_world_ready() -> void:
 
 
 const TIER_RADIO := {
-	1: "Cargo received. That's one more segment of the Lattice holding. You're launching now, which makes you loud: expect ion storms from here on. Get under rock when they come.",
+	1: "Cargo received. That's one more segment of the Lattice holding. You're launching now, which makes you loud: expect ion storms from here on. They ground the rocket and starve the solar. Get under rock when they come.",
 	2: "Received. Your crust is starting to flex under the pull. Expect quakes. The fissures they open are worth a look.",
-	3: "Received. The segment is holding. We're cleared to send you assembler plans. Cores, Breaker. We need cores.",
+	3: "Received. The segment is holding. Next one needs titanium, and that means going deep. Get the better drill down there.",
+	4: "Received. Bad news with the good: the hole has started throwing out Shearite, and the next contract needs it. It only comes down from the sky, so keep a road to the surface.",
 }
 
 
@@ -608,6 +612,27 @@ func _clip() -> void:
 
 
 func _screenshot() -> void:
+	if _args.has("pit"):
+		# A wide stepped pit down to --pit metres below the landing site, to
+		# look at what the deep rock holds. Camera on the rim, looking in.
+		var depth := float(_args.pit)
+		var c := Vector3(-70, 0, -40)
+		for y in range(int(-depth), 30, 2):
+			var r := 9.0 + (y + depth) * 0.35
+			for x in range(int(-r), int(r) + 1, 2):
+				for z in range(int(-r), int(r) + 1, 2):
+					if x * x + z * z <= r * r:
+						Digging.bite(factory.voxel_tool, c + Vector3(x, y, z), 2.7)
+		player.frozen = true
+		player.global_position = c + Vector3(0, -depth + 2, 0)
+		await get_tree().create_timer(2.0).timeout
+		var cam := Camera3D.new()
+		cam.fov = 72.0
+		add_child(cam)
+		cam.global_position = c + Vector3(7, -depth + 7, 7)
+		cam.look_at(c + Vector3(-6, -depth + 1, -6))
+		cam.current = true
+		player.visible = false
 	if _args.has("carve"):
 		var cam := player.camera
 		var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position - cam.global_basis.z * 60.0, 1)
@@ -757,6 +782,9 @@ func _autotest() -> void:
 	GameState.add_item(&"copper_wire", 4); GameState.add_item(&"lumen_cell", 1)
 	asm.interact()
 	await get_tree().create_timer(8.5).timeout
+	# Pin it to relay units, so the brace it just made goes back in.
+	while asm.pinned == null or asm.pinned.id != &"relay_unit":
+		asm.alt_interact()
 	asm.interact()
 	await get_tree().create_timer(9.0).timeout
 	print("assembler: ", asm.describe().replace("\n", " | "))
@@ -989,6 +1017,177 @@ func _fps_log(delta: float) -> void:
 		get_tree().quit()
 
 
+## Producers of every item: item -> [{inputs, out, via}]. Ores come from
+## geology (with the drill hardness they need) or, for Shearite, from the sky.
+func _producers() -> Dictionary:
+	var by := {}
+	var add := func(out_id: StringName, inputs: Dictionary, n: int, via: String):
+		if not by.has(out_id):
+			by[out_id] = []
+		by[out_id].append({"inputs": inputs, "out": n, "via": via})
+	for r in Db.recipes.values():
+		add.call(r.output_id, {r.input_id: r.input_count}, r.output_count, "smelter")
+	for r in Db.fabrications:
+		add.call(r.output_id, {r.input_id: r.input_count}, r.output_count, "fabricator")
+	for a in Db.assemblies:
+		add.call(a.output_id, a.inputs, a.output_count, "assembler")
+	return by
+
+
+## Can `id` be made with a drill of `hard` at containment `tier`? Fills `raw`
+## with ore per item made.
+func _makeable(id: StringName, hard: int, tier: int, by: Dictionary, raw: Dictionary, n := 1.0) -> bool:
+	for o in Db.ores:
+		if o.item_id == id:
+			var need := maxi(o.hardness, Geology.rock_hardness(minf(o.max_y, 0.0)))
+			raw[id] = raw.get(id, 0.0) + n
+			return need <= hard
+	if id == &"shearite_ore":
+		raw[id] = raw.get(id, 0.0) + n
+		return tier >= Ejecta.SHEARITE_TIER
+	for p in by.get(id, []):
+		var ok := true
+		var sub := {}
+		for k in p.inputs:
+			if not _makeable(k, hard, tier, by, sub, n * p.inputs[k] / float(p.out)):
+				ok = false
+				break
+		if ok:
+			for k in sub:
+				raw[k] = raw.get(k, 0.0) + sub[k]
+			return true
+	return false
+
+
+func _looptest() -> void:
+	await get_tree().physics_frame
+	await get_tree().create_timer(0.5).timeout
+	var ok := true
+	# 1. Ore by depth: thin near the top, richer deep; new ores only deep.
+	var count_ores := func(y0: float, y1: float) -> Dictionary:
+		var c := {}
+		for x in range(-60, 61, 3):
+			for z in range(-60, 61, 3):
+				for y in range(int(y1), int(y0) + 1, 2):
+					var id := Geology.material_at(Vector3(x, y, z))
+					c[id] = c.get(id, 0) + 1
+		return c
+	var top: Dictionary = count_ores.call(-1.0, -9.0)
+	var deep: Dictionary = count_ores.call(-46.0, -54.0)
+	print("ore near the surface: ", top)
+	print("ore 46-54 m down:     ", deep)
+	for id in [&"ferrite_ore", &"malachite_ore"]:
+		if deep.get(id, 0) < top.get(id, 0) * 1.5:
+			print("FAIL: %s is not richer deep" % id); ok = false
+	for id in [&"quartz_ore", &"titanite_ore", &"shearite_ore"]:
+		if top.get(id, 0) > 0:
+			print("FAIL: %s near the surface" % id); ok = false
+	if deep.get(&"quartz_ore", 0) == 0 or deep.get(&"titanite_ore", 0) == 0 or deep.get(&"shearite_ore", 0) > 0:
+		print("FAIL: quartz and titanite should be deep, Shearite never in the rock"); ok = false
+	# 2. Hardness and drills: the Mk1 can't go below 16 m; each order goes deeper.
+	GameState.reset()
+	var hard_at := [Geology.rock_hardness(-5.0), Geology.rock_hardness(-20.0), Geology.rock_hardness(-50.0), Geology.rock_hardness(-80.0)]
+	print("rock hardness at 5/20/50/80 m: ", hard_at, "  drill: ", GameState.hand_tool().display_name)
+	if hard_at != [1, 2, 3, 4] or GameState.hand_tool().hardness != 1:
+		print("FAIL: hardness bands or starting drill"); ok = false
+	GameState.add_item(&"ferrite_plate", 30); GameState.add_item(&"iron_rod", 20); GameState.add_item(&"copper_wire", 30)
+	var early := GameState.order_drill()
+	GameState.tier = 1
+	var paid := GameState.order_drill()
+	print("Mk2 at tier 0: ", early, "\nMk2 at tier 1: ", paid)
+	if GameState.hand_tool().hardness != 2 or GameState.count(&"iron_rod") != 0:
+		print("FAIL: Mk2 drill order"); ok = false
+	# 3. Every order to tier 5 can be made with the drill the factory could have
+	# by then, and needs more kinds of ore and more ore per item as it goes.
+	var by := _producers()
+	var last_kinds := 0
+	for t in 5:
+		var hard := 1
+		for d in Db.hand_tools:
+			var sub := {}
+			var parts_ok := true
+			for k in d.work_order:
+				parts_ok = parts_ok and _makeable(k, hard, t, by, sub)
+			if d.unlock_tier <= t and parts_ok:
+				hard = maxi(hard, d.hardness)
+		var raw := {}
+		var all_ok := true
+		var req := Db.tier_requirements(t)
+		var items := 0
+		for id in req:
+			items += req[id]
+			if not _makeable(id, hard, t, by, raw, req[id]):
+				print("FAIL: order %d needs %s, which can't be made with a hardness %d drill" % [t + 1, id, hard]); ok = false
+				all_ok = false
+		var total := 0.0
+		for k in raw:
+			total += raw[k]
+		var kinds := raw.keys().filter(func(k): return k != &"cinderite_ore").size()
+		print("order %d (worked at tier %d, drill hardness %d): %s\n   raw ore %s = %.0f, %.1f per item" % [
+			t + 1, t, hard, req, raw, total, total / items])
+		if kinds < last_kinds:
+			print("FAIL: order %d needs fewer kinds of ore than the one before" % (t + 1)); ok = false
+		last_kinds = kinds
+	if not Db.tier_requirements(4).has(&"field_emitter"):
+		print("FAIL: the order worked at tier 4 should need Shearite parts"); ok = false
+	# 4. Launch every order through the pad, holding through a storm once.
+	GameState.reset()
+	var pad: LaunchPad = factory.machine_in(PAD_ORIGIN)
+	for t in 5:
+		var req := GameState.current_requirements()
+		for id in req:
+			for i in req[id]:
+				pad.accept(id, Vector3i.ZERO)
+		if t == 1:
+			hazards.phase = Hazards.Phase.STORM
+			pad.tick(1.0)
+			pad.tick(1.0)
+			print("storm: pad '%s'" % pad.status)
+			if pad.state != LaunchPad.State.LOADING:
+				print("FAIL: rocket launched in an ion storm"); ok = false
+			hazards.phase = Hazards.Phase.CALM
+		for i in 4:
+			pad.tick(LaunchPad.LAUNCH_SECONDS + 0.1)
+		if GameState.tier != t + 1:
+			print("FAIL: order %d did not raise the tier (tier %d, pad %s)" % [t + 1, GameState.tier, pad.status]); ok = false
+	print("tier after five orders: ", GameState.tier)
+	# 5. Shearite only falls from tier 4.
+	GameState.tier = 3
+	var seen := {}
+	for i in 30:
+		var d := ejecta.launch(300.0, 999.0, "ore")
+		if d:
+			seen[d.item] = true
+	GameState.tier = 4
+	var sh := ejecta.launch(300.0, 999.0, "shearite")
+	print("ore falls at tier 3: ", seen.keys(), "  forced at tier 4: ", sh.get("item"), " x", sh.get("units"))
+	if seen.has("shearite_ore") or sh.get("item") != "shearite_ore":
+		print("FAIL: Shearite falls"); ok = false
+	# 6. The new parts come out of the assembler.
+	GameState.orders_paid.append(&"assembler")
+	var asm: Assembler = factory.place(Db.machine(&"assembler"), Vector2i(4, 7), 1, 0.0)
+	var gen: BurnerGenerator = factory.place(Db.machine(&"burner_generator"), Vector2i(6, 7), 1, 0.0)
+	for i in 30:
+		gen.accept(&"cinderite_ore", Vector3i(6, 0, 8))
+	GameState.add_item(&"quartz_glass", 2); GameState.add_item(&"copper_wire", 4); GameState.add_item(&"ferrite_plate", 2)
+	GameState.add_item(&"titanium_plate", 4); GameState.add_item(&"field_brace", 2); GameState.add_item(&"shearite_crystal", 1)
+	var made := {}
+	for round in 6:
+		asm.interact()
+		await get_tree().create_timer(12.0).timeout
+		for id in asm.outputs:
+			made[id] = made.get(id, 0) + asm.outputs[id]
+	asm.interact()
+	await get_tree().create_timer(12.0).timeout
+	asm.interact()
+	print("assembler made (cumulative views): ", made, "  pack: circuit %d strut %d emitter %d" % [
+		GameState.count(&"circuit"), GameState.count(&"alloy_strut"), GameState.count(&"field_emitter")])
+	if GameState.count(&"field_emitter") < 1:
+		print("FAIL: no field emitter from the assembler"); ok = false
+	print("LOOPTEST ", "PASSED" if ok else "FAILED")
+	get_tree().quit(0 if ok else 1)
+
+
 ## Builds a short line up a cut rock face on frames: ore rides a belt up into
 ## a smelter, whose ingots ride another belt up to a hopper two layers higher.
 ## Then digs the rock out from behind the frames and checks nothing moved.
@@ -1052,6 +1251,8 @@ func _frametest() -> void:
 	await get_tree().create_timer(0.5).timeout
 	print("dug behind the frames: status %d, smelter still at %.1f, frames %d" % [Digging.last_status, sm.base_y, fr.slots.size()])
 	ok = ok and Digging.last_status == Digging.OK and sm.base_y == before and fr.slots.size() == 6
+	if not ok:
+		print("FAIL: frames moved or digging was blocked")
 	if _args.has("shot"):
 		# Stand in the pit looking back at the frame column.
 		var look := Frames.slot_origin(col) + Vector3(0, 3.5, 1.5)
@@ -1064,6 +1265,33 @@ func _frametest() -> void:
 		player.visible = false
 		_screenshot()
 		return
+	# The build tool: aim at the rock face to place a frame, then at that
+	# frame to mount a belt turned to carry up.
+	var fi := -1
+	var bi := -1
+	for i in Db.machines.size():
+		if Db.machines[i].id == &"frame": fi = i
+		if Db.machines[i].id == &"conveyor": bi = i
+	GameState.add_item(&"iron_rod", 10); GameState.add_item(&"ferrite_plate", 10)
+	GameState.add_item(&"ferrite_ore", 10); GameState.add_item(&"rock", 10)
+	player.tool = Player.Tool.BUILD
+	player.build_index = fi
+	var face := Frames.slot_origin(col + Vector3i(0, 0, -1)) + Vector3(-1.0, 1.0, 0)
+	player._update_ghost({"position": face, "normal": Vector3(1, 0, 0), "collider": null})
+	var ghost_ok: bool = player._ghost_ok
+	var aimed_slot = player._ghost_slot
+	player._try_place()
+	var placed_frame := fr.has(aimed_slot)
+	player.build_index = bi
+	player.build_dir = Machine.UP
+	var aim_body: Node = fr.slots[aimed_slot].get_child(2)
+	player._update_ghost({"position": Frames.slot_origin(aimed_slot) + Vector3(0, 1, 0), "normal": Vector3(1, 0, 0), "collider": aim_body})
+	var mount_ok: bool = player._ghost_ok
+	player._try_place()
+	var up_belt := factory.machine_at(aimed_slot, true)
+	print("build tool: frame ghost %s at %s, placed %s; belt-up ghost %s, belt %s dir %d" % [ghost_ok, aimed_slot, placed_frame,
+		mount_ok, up_belt, up_belt.dir if up_belt else -1])
+	ok = ok and ghost_ok and placed_frame and mount_ok and up_belt is Conveyor and up_belt.dir == Machine.UP
 	# A frame with a machine in it won't come down; an empty one will.
 	ok = ok and fr.remove(col) != "" and fr.remove(col + Vector3i(0, 3, 0)) == ""
 	print("FRAMETEST ", "PASSED" if ok else "FAILED")

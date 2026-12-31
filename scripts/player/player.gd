@@ -235,8 +235,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			if text:
 				Sfx.play("ui", -8.0, 1.3)
 				GameState.message.emit(text)
-	elif event.is_action_pressed("work_order") and tool == Tool.BUILD:
-		_pay_work_order()
+	elif event.is_action_pressed("work_order"):
+		if tool == Tool.BUILD:
+			_pay_work_order()
+		else:
+			_order_drill()
 	elif event.is_action_pressed("interact"):
 		_interact()
 	elif event.is_action_pressed("dump_rock"):
@@ -453,14 +456,22 @@ func _update_aim_info(hit: Dictionary) -> void:
 		if tool == Tool.BUILD:
 			aim_info += "\n[RMB] take down (refunds cost)"
 	elif not hit.is_empty() and tool == Tool.DRILL:
-		var id := Geology.material_at(hit.position - hit.normal * 0.5)
+		var inside: Vector3 = hit.position - hit.normal * 0.5
+		var id := Geology.material_at(inside)
 		if id != &"rock":
 			aim_info = Db.item_name(id)
+		var hard := Geology.hardness_at(inside)
+		if hard > GameState.hand_tool().hardness:
+			aim_info = (aim_info + "\n" if aim_info != "" else "") + "Too hard for the %s (hardness %d)" % [GameState.hand_tool().display_name, hard]
 
 
 func _use_drill(delta: float, hit: Dictionary) -> void:
 	var t := GameState.hand_tool()
 	tool_hint = "%s   [LMB] drill   [Q] scan   [G] empty rubble" % t.display_name
+	var next := GameState.next_hand_tool()
+	if next and next.unlock_tier <= GameState.tier:
+		tool_hint += "\nNext drill: %s, cuts down to %s. Order it at the lander with [U]: %s" % [
+			next.display_name, GameState.depth_text(next.hardness), GameState.cost_text(next.work_order)]
 	_bite_timer -= delta
 	if not auto_fire and (not Input.is_action_pressed("primary") or not _aiming()):
 		return
@@ -486,6 +497,14 @@ func _use_drill(delta: float, hit: Dictionary) -> void:
 	var slow := 3.0 if GameState.suit_power <= 0.0 else 1.0
 	_bite_timer = ERODE_STEP
 	var center: Vector3 = hit.position - hit.normal * 0.3
+	var hard := Geology.hardness_at(hit.position - hit.normal * 0.5)
+	if hard > t.hardness:
+		_bite_timer = 0.8
+		Sfx.play("deny", -10.0, 0.8)
+		Effects.grind(get_parent(), hit.position, hit.normal, Color(1.0, 0.85, 0.5))
+		var need := Db.hand_tools[mini(hard - 1, Db.hand_tools.size() - 1)]
+		GameState.message.emit("Too hard for the %s. This needs a %s: order it at the lander with U." % [t.display_name, need.display_name])
+		return
 	# Carve only while the tool's rate allows it. Each carve is a light pass
 	# that sinks the surface a few centimetres; a faster tool makes deeper
 	# passes, and a slower one skips steps).
@@ -589,6 +608,9 @@ func _clear_ghost() -> void:
 
 func _update_ghost(hit: Dictionary) -> void:
 	var def: MachineDef = Db.machines[build_index]
+	# Only belts turn up or down; anything else picked keeps a flat facing.
+	if build_dir >= Machine.UP and def.kind != &"conveyor":
+		build_dir = 0
 	var cost: Array[String] = []
 	for id in def.cost:
 		cost.append("%s %d/%d" % [Db.item_name(id), GameState.count(id), def.cost[id]])
@@ -708,6 +730,23 @@ func _pay_work_order() -> void:
 	var before := GameState.is_unlocked(def)
 	GameState.message.emit(GameState.pay_order(def))
 	Sfx.play("place" if GameState.is_unlocked(def) and not before else "deny", -6.0)
+
+
+## U outside build mode: pay for the next drill at the lander.
+func _order_drill() -> void:
+	if GameState.next_hand_tool() == null:
+		return
+	if Vector2(global_position.x - lander_pos.x, global_position.z - lander_pos.z).length() > ORDER_RANGE:
+		Sfx.play("deny", -8.0)
+		GameState.message.emit("Drills are ordered at the lander. Head back to it and press U.")
+		return
+	var before := GameState.hand_tool()
+	GameState.message.emit(GameState.order_drill())
+	if GameState.hand_tool() != before:
+		Sfx.play("place", -6.0)
+		_set_tool(tool)
+	else:
+		Sfx.play("deny", -6.0)
 
 
 func _interact() -> void:

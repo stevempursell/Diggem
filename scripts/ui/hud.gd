@@ -200,13 +200,16 @@ func _ready() -> void:
 const HELP_TEXT := """DIGGEM  prototype controls
 
 WASD move   Shift sprint   Space jump, hold in the air to jetpack
-1 Hand drill: hold LMB to grind into rock. Coloured bands are ore.
+1 Hand drill: hold LMB to grind into rock. Crystal clusters mark ore.
 2 Grader: hold LMB to level a build cell at that height,
    RMB to cut it one step lower. Fills holes with rubble from your canister.
 3 Build: wheel to choose, R to rotate, LMB to place, RMB to take down.
+   Frames bolt onto any rock face; machines mount in them, and a belt in a
+   frame turned with R carries straight up or down.
 E use a machine (tip ore in, take goods out, load the launch pad)
-R on a fabricator switches iron between plate and rod
-U in build mode, at the lander: pay the work order for the picked machine
+R on a fabricator switches iron between plate and rod; on an assembler, what it builds
+U at the lander: in build mode, pay the work order for the picked machine;
+   otherwise order the next drill. Rock hardens at 16, 40 and 70 m down.
 Q survey scanner: shows ore hidden in the rock around you
 G empty the rubble canister     F headlamp     F1 this help
 Esc pause and settings     F5 save (it also saves every 2 minutes)
@@ -214,7 +217,8 @@ Esc pause and settings     F5 save (it also saves every 2 minutes)
 Smelt ore into ingots, press them into plate, rod and wire, and launch
 them from the pad. Each rocket carries 250 items and eases Strain; finishing
 a contract adds a containment station and opens the next tier.
-Ion storms drain suit power in the open: get under rock or to the lander.
+Ion storms drain suit power in the open, ground rockets and starve solar:
+get under rock or to the lander. From tier 4 Shearite falls out of the sky.
 Smelters and the burner generator burn cinderite, the green ore.
 Machines share the site's power: solar by day, batteries for the night,
 lumen generators once you reach tier 2.

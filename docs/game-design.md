@@ -1,4 +1,4 @@
-<!-- Local copy of the Claude Doc "Diggem game design" (https://claude.ai/artifact/6sCHhRRT1xixFjBmNLzVQ3), rev 14, 2026-12-20. The doc is the source of truth. -->
+<!-- Local copy of the Claude Doc "Diggem game design" (https://claude.ai/artifact/6sCHhRRT1xixFjBmNLzVQ3), rev 15, 2026-12-30. The doc is the source of truth. -->
 
 # Diggem game design
 ·
@@ -65,7 +65,7 @@ Seven ores plus rubble. Each ore has one job, one depth band and one hardness, a
 | Quartz | 20 to 150 m | 2 | Tier 2 | Glass, which makes circuits and lenses. |
 | Titanite | 60 to 150 m | 3 | Tier 3 | Titanium for heat-proof parts. |
 | Osmite | Below 150 m | 4 | Tier 4 | Osmium, a dense metal for Lattice anchors. |
-| Shearite | Fault lines and fissures, mostly below 150 m | 4 | Tier 4 | The gravity crystal. The reason the outpost exists. |
+| Shearite | Never in the rock: only in ore falls from the Hollow, from Tier 4 | 4 | Tier 4 | The gravity crystal. The reason the outpost exists. It lands on the surface, so a factory buried out of the sky's reach can't get it. |
 
 **Deposits are finite volumes.** One cubic metre of ore rock yields 10 units.
 | Deposit size | Volume | Units | Lasts one Mk1 drill |
@@ -129,7 +129,7 @@ Every machine in the game, by tier. A hazard’s counter always unlocks in the s
 | Cargo lift | 3 | Vertical conveyor for shafts | 120/min | 5 kW | 2 steel per metre |
 
 **Building rules**
-The build grid is 2 m. Machines sit on pads or levelled ground. Pads must rest on terrain, so nothing floats.
+The build grid is 2 m. Machines sit on levelled ground or in frames. Frames bolt onto any rock face, may clip a little into it, and stay put once placed even if the rock around them is dug away (see The loop to Tier 4).
 Conveyors follow the ground and span gaps of up to 12 m.
 Taking a machine down refunds everything. Rearranging is free.
 **Recipes.** Ore cost is the number of raw ore units inside one item.
@@ -290,3 +290,47 @@ Steve asked for more hand mining, smelting and power management at the start, an
 - **The burner generator is the first power.** It costs raw ore and rock, needs no work order, gives 10 kW and burns one cinderite every 20 seconds, only while something on the grid wants power.
 - **The first delivery is 100 plate and 100 wire.** That is 200 ore to dig and smelt, 50 cinderite for the smelters and about 40 for a generator: around 25 minutes of hand work with two or three smelters. Solar and drill rigs then take the chore away, as "each tier removes a chore from the one before" asks.
 - All three starting ores have a surface vein within 20 m of the landing site, each in a different direction.
+
+## The loop to Tier 4 (added 2026-12-30)
+
+Steve set out the loop the game has to complete before he playtests, on 2026-12-31. Where this section disagrees with the sections above, this section wins.
+
+1. **Start by hand.** Hand mine, smelt and build the first machines, as in the burner opening.
+2. **Orders grow like Satisfactory's.** Each rocket order needs more kinds of ore and more raw ore per item. Iron first, then iron and copper, then a third material, then a fourth.
+3. **Deeper is richer, and harder.** Iron and copper at the surface are thin, scattered patches that run dry; the same bands thicken and join up with depth. New ores only lie deep. Rock gets harder with depth, and the way down is gear the factory builds, not a skill tree.
+4. **Frames on the quarry wall.** Frames go on any rock face without levelling it. They clip a little into the rock and act as a static grid that stays put even if the rock around it is dug away. Machines mount in them, and a belt in a frame can turn to carry straight up or down, so a line runs up the wall from the ore to the rocket. This replaces the rule that nothing floats.
+5. **Storms reach underground players through the surface.** Ion storms ground rockets (a loaded rocket waits for clear sky) and starve solar. The player is safe under rock, but the factory's output isn't.
+6. **Shearite from Tier 4.** From Tier 4 the order also needs Shearite, which only lands on the surface in ore falls from the Hollow. That gives a reason not to bury everything.
+
+Heat, more quakes and new hazards by depth are not part of this loop.
+
+**Rock hardness by depth** (metres below the landing site): hardness 1 to 16 m, 2 to 40 m, 3 to 70 m, 4 below. An ore's own hardness counts where it is harder.
+
+**Ores by depth.**
+| Ore | Where | Hardness |
+| Ferrite, cuprite | Everywhere; thin near the surface, about two to five times richer by 36 m down | 1 |
+| Cinderite | Surface to 40 m | 1 |
+| Lumenite | Below 12 m | 1 |
+| Quartz | Below 18 m | 2 |
+| Titanite | Below 42 m | 3 |
+| Shearite | Only in ore falls, from Tier 4 | Dug by hand from the fall |
+
+**Drills are gear.** The hand drill Mk2 to Mk4 are work orders paid with parts at the lander (U), each opening at a tier. Drill rigs cut with the best drill the factory has paid for.
+| Drill | Opens at | Cuts | Work order |
+| Mk1 | Start | Hardness 1, to 16 m | Carried |
+| Mk2 | Tier 1 | Hardness 2, to 40 m | 30 plate, 20 rod, 30 wire |
+| Mk3 | Tier 2 | Hardness 3, to 70 m | 20 circuits, 20 field braces |
+| Mk4 | Tier 3 | Hardness 4, any depth; widest cut | 20 alloy struts, 10 relay units |
+
+**Rocket orders.**
+| Order | Worked at | Needs | Raw ore per item |
+| 1 | Tier 0 | 150 iron plate | 1.5 (iron) |
+| 2 | Tier 1 | 80 field braces, 160 copper wire | 2 (iron, copper) |
+| 3 | Tier 2 | 80 circuits, 80 field braces | 5 (adds quartz) |
+| 4 | Tier 3 | 60 alloy struts, 60 relay units | 11.5 (adds titanite, lumenite) |
+| 5 | Tier 4 | 30 field emitters, 60 circuits | 14.5 (adds Shearite) |
+After order 5 the last order repeats, half again larger each time.
+
+**New parts.** Quartz smelts to glass (2 to 1). A circuit is 1 glass, 2 wire and 1 plate. Titanite smelts to titanium (2 to 1), pressed into titanium plate (2 to 1). An alloy strut is 2 titanium plates and a field brace. Shearite smelts to crystal (4 to 1). A field emitter is 1 Shearite crystal, 2 alloy struts and a circuit. The assembler builds any of these; R pins it to one.
+
+**Shearite falls.** From Tier 4 half of all ore falls are Shearite, 160 to 320 units each, and falls come 40% more often.
